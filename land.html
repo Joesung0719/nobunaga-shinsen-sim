@@ -494,12 +494,12 @@ input[type=range]{accent-color:var(--gold)}
 
 <script type="module">
 import {DIRS,RULE,capOf,dirOf,hasTree,cleanSel,pointsUsed,summary as bgSummary,compile as bgCompile,BASE_TEXT} from './slg/bingaku.js?v=10';
-import {battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=63';
+import {battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=64';
 import {rollGear,gearBonus,GEAR_OPTIONS,traitStatus} from './slg/equipment.js?v=4';
-import {makeKit} from './slg/teamlib.js?v=9';
+import {makeKit} from './slg/teamlib.js?v=10';
 import {traitFx as traitFxR,armLevel as armLevelR,facsOf as facsOfR,coopPct,FAC_FULL,bossText} from './slg/rules.js?v=2';
-import {adviseBingaku,advisePoints,armReason} from './slg/advisor.js?v=4';
-import {makeAI,aiSearch as aiSearchCore,makePool,allowedArms,armTraits} from './slg/aisearch.js?v=2';
+import {adviseBingaku,advisePoints,armReason} from './slg/advisor.js?v=5';
+import {makeAI,aiSearch as aiSearchCore,makePool,allowedArms,armTraits} from './slg/aisearch.js?v=3';
 const D=await (await fetch('land.json',{cache:'no-cache'})).json();
 const artSrc=i=>typeof i==='number'?`img/c${String(i).padStart(3,'0')}.webp`:`img/${i}.webp?v=s3b`;
 const LV=Object.keys(D.levels).map(Number).sort((a,b)=>a-b);
@@ -1035,8 +1035,10 @@ for(const c of CARDS)ROSTER.set(c.n,{n:c.n,r:D.stats?.[c.n]?.r||c.r,c:D.stats?.[
 for(const[n,x]of Object.entries(D.stats||{}))if(!ROSTER.has(n))ROSTER.set(n,{n,r:x.r??5,c:x.c,img:D.art?.[n]??null});
 for(const t of Object.values(D.teams))for(const g of t){const n=g.n==='池田恒興'?'池田恆興':g.n;if(!ROSTER.has(n))ROSTER.set(n,{n,r:g.r,c:g.c,img:null,garrison:true})}
 const innateOf=n=>D.innate[n]??D.innate[n==='池田恆興'?'池田恒興':n]??null;
-// inherited-skill pool: innate skills can never be inherited
-const INNATE=new Set(Object.values(D.innate));
+// inherited-skill pool: 金將（5★）的固有戰法不能傳授；四星／三星武將的固有戰法同時就是他的傳授戰法（D.teach，例如安藤守就「一上一下」），要能選
+// （2026-11-29 Joe 找不到「一上一下」：這裡原本把所有固有戰法都濾掉，漏了 51 個可傳授戰法；AI 配隊 slg/teamlib.js 早就允許）
+const TEACHABLE=new Set(Object.values(D.teach||{}));
+const INNATE=new Set([...Object.values(D.innate),...Object.values(D.stats||{}).map(x=>x.inn).filter(Boolean)].filter(n=>!TEACHABLE.has(n)));
 const SKILLS=Object.entries(D.skills).filter(([n])=>!INNATE.has(n));
 const GRADE_ORDER=['S','A','B'];
 // skill categories (指揮/主動/突擊/被動/兵種＆陣型/內政); 內政 skills are kept in the data but never offered for land battles
@@ -1049,7 +1051,7 @@ const SKILL_POOL=SKILLS.filter(([n])=>kindOf(n)!=='內政');
 function normTeam(my){
   my.fac={co:10,arm:5,ka:3,same:my.fac?.kaV===2?!!my.fac.same:false,kaV:2};   // Joe：建設、勢力一律全滿；家門（+3%）沒有資料，預設不勾，玩家自己勾才算（2026-11-24；舊存檔一律重設成不勾）
   for(const m of my.gens){
-    m.s=(m.s||['','']).map(x=>INNATE.has(x)||kindOf(x)==='內政'?'':x);while(m.s.length<2)m.s.push('');   // innate / 內政 picks saved by older versions
+    m.s=(m.s||['','']).map(x=>INNATE.has(x)||x===innateOf(m.n)||kindOf(x)==='內政'?'':x);while(m.s.length<2)m.s.push('');   // innate / 內政 picks saved by older versions
     m.sl=Object.fromEntries(Object.entries(m.sl||{}).filter(([n,v])=>(n===innateOf(m.n)||m.s.includes(n))&&v>=1&&v<=MAX_SKILL_LV));
   }
 }
@@ -1606,7 +1608,7 @@ async function aiSearch(locked,redv,say){
   const popular={};const bump=n=>{popular[n]=(popular[n]||0)+1};
   for(const t of OFFICIAL||[])for(const g of t.gens||[])bump(g.n);for(const k of['0','5'])for(const t of RANK?.[k]||[])t.team.forEach(bump);for(const t of RT?.teams||[])t.n.forEach(bump);
   const local=makeAI(D,KIT,{rOf,fac,banditSk:BANDIT_SK});
-  const wp=makePool(new URL('./slg/aiworker.js?v=2',location.href),{target,red:redv,fac,rmap,banditSk:BANDIT_SK,levels:{[BANDIT]:D.levels[BANDIT]}},{fallback:j=>local.evalJob(j,target,redv)});
+  const wp=makePool(new URL('./slg/aiworker.js?v=3',location.href),{target,red:redv,fac,rmap,banditSk:BANDIT_SK,levels:{[BANDIT]:D.levels[BANDIT]}},{fallback:j=>local.evalJob(j,target,redv)});
   try{
     const budget=Math.max(1500,Math.min(3600,wp.n*550));
     const r=await aiSearchCore({D,KIT,pool,locked,cap,costOf,run:wp.run,say,popular,budget});
