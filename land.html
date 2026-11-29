@@ -1930,6 +1930,13 @@ async function shareUrl(){
   const z=b64u.enc(await zip(new TextEncoder().encode(js)));
   return`${location.origin}${location.pathname}#r=${z}`;
 }
+// 30 字短網址：把 #r=… 存到 Cloudflare Worker＋KV（worker/share.js），拿回 https://shinsen.sung-marco.workers.dev/s/xxxxxxx；連不上就用原本的長連結
+const SHORT_API='https://shinsen.sung-marco.workers.dev/api/s';
+async function shortUrl(long){
+  try{const h=long.split('#')[1],ac=new AbortController(),t=setTimeout(()=>ac.abort(),4000);
+    const r=await fetch(SHORT_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({h}),signal:ac.signal});clearTimeout(t);
+    const j=r.ok?await r.json():null;return j?.url||long}catch{return long}
+}
 async function readShared(){
   let m=location.hash.match(/^#r=([\w-]+)/);
   if(m){const o=unpackObj(JSON.parse(new TextDecoder().decode(await zip(b64u.dec(m[1]),true))));
@@ -1965,7 +1972,7 @@ function shareBar(){
     const f=new File([blob],'戰報.png',{type:'image/png'});
     if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:'真戰模擬戰報'}).catch(()=>{});msg.textContent=''}
     else{const u=URL.createObjectURL(blob),a=el('a',{href:u,download:'戰報.png'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);msg.textContent='已下載 戰報.png'}}catch(e){msg.textContent='產生失敗：'+e.message}};
-  lnk.onclick=async()=>{try{const u=await shareUrl();
+  lnk.onclick=async()=>{try{msg.textContent='產生連結中…';const u=await shortUrl(await shareUrl());
     if(navigator.share&&matchMedia('(pointer:coarse)').matches)await navigator.share({url:u,title:'真戰模擬戰報'}).catch(()=>{});
     else{await navigator.clipboard.writeText(u);msg.textContent='連結已複製：對方點開會看到同一隊、同一場戰報'}}catch(e){msg.textContent='複製失敗：'+e.message}};
   bar.append(img,lnk,msg);return bar;

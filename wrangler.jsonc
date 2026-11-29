@@ -1,0 +1,7 @@
+{
+  // 短網址 Worker（只部署 worker/share.js；網站本身仍在 GitHub Pages）
+  "name": "shinsen",
+  "main": "worker/share.js",
+  "compatibility_date": "2026-11-01",
+  "kv_namespaces": [{ "binding": "SHARE", "id": "68981f505a2f43808a911f76b1e59edb" }]
+}
