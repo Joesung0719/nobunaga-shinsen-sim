@@ -496,7 +496,7 @@ input[type=range]{accent-color:var(--gold)}
 </div>
 
 <script type="module">
-import {DIRS,RULE,capOf,dirOf,hasTree,cleanSel,pointsUsed,summary as bgSummary,compile as bgCompile,BASE_TEXT} from './slg/bingaku.js?v=10';
+import {TREES,DIRS,RULE,capOf,dirOf,hasTree,cleanSel,pointsUsed,summary as bgSummary,compile as bgCompile,BASE_TEXT} from './slg/bingaku.js?v=10';
 import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=64';
 import {rollGear,gearBonus,GEAR_OPTIONS,traitStatus} from './slg/equipment.js?v=4';
 import {makeKit} from './slg/teamlib.js?v=10';
@@ -1866,10 +1866,83 @@ function takeSeed(){const s=SHARE_SEED??(crypto.getRandomValues(new Uint32Array(
 function shareBase(){const my=JSON.parse(JSON.stringify(S.my));delete my.calc;return{my,opp:OPPM()?JSON.parse(JSON.stringify(S.opp)):null,skLv:S.skLv,max:S.max,cur:S.cur,mtgt:S.mtgt||'land',eng:S.eng}}
 const b64u={enc:u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))};
 async function zip(txt,de){const cs=de?new DecompressionStream('deflate-raw'):new CompressionStream('deflate-raw');const b=new Blob([txt]).stream().pipeThrough(cs);return new Uint8Array(await new Response(b).arrayBuffer())}
-async function shareUrl(){const z=await zip(new TextEncoder().encode(JSON.stringify(SHARE_META)));return`${location.origin}${location.pathname}#s=${b64u.enc(z)}`}
+// 短連結（v2，#r=）：拿掉預設值與空欄位、欄位名縮短、武將／戰法／特性等名稱換成 4 碼雜湊（解碼時用本站資料反查），再壓縮
+const SK={v:'V',m:'M',lv:'L',ks:'K',start:'T',P:'Q',tr0:'O',seed:'Z',my:'Y',opp:'X',skLv:'S',max:'A',cur:'C',mtgt:'G',eng:'E',
+  gens:'g',arm:'a',fac:'f',n:'n',s:'s',t:'t',red:'r',sl:'l',pts:'p',bg:'b',gear:'e',morale:'o',slot:'u',name:'w',attrs:'x',trait:'h',v:'v',d:'d',q:'q',z:'k',preset:'i',bgMode:'j',i:'c',dl:'y'};
+const SKR=Object.fromEntries(Object.entries(SK).map(([a,b])=>[b,a]));
+const hash4=str=>{let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)}return((h>>>0)%1679616).toString(36).padStart(4,'0')};
+let DICT=null;   // 雜湊 → 名稱（同雜湊有兩個名稱就不用雜湊，直接寫原字）
+function dict(){
+  if(DICT)return DICT;const m=new Map(),bad=new Set();
+  const add=s=>{if(typeof s!=='string'||!s||s.length>16)return;const h=hash4(s);if(m.has(h)&&m.get(h)!==s)bad.add(h);else m.set(h,s)};
+  const walk=(o,d=0)=>{if(d>6||o==null)return;if(typeof o==='string')return add(o);if(Array.isArray(o)){for(const x of o)walk(x,d+1);return}if(typeof o==='object')for(const[k,v]of Object.entries(o)){add(k);walk(v,d+1)}};
+  walk(D.stats,1);walk(D.innate);walk(D.skills,4);walk(D.traitText,2);walk(D.skillText,5);walk(GEAR_OPTIONS);walk(TREES);walk(DIRS);walk(['武勇','智略','統率','速度','魅力','武器','防具','坐騎','家寶','騎','弓','槍','鐵炮','器械']);
+  for(const h of bad)m.delete(h);
+  return DICT={m,rev:new Map([...m].map(([h,s])=>[s,h]))};
+}
+function packObj(o,dflt){   // 去掉空值，短欄位名，名稱 → $雜湊
+  const {rev}=dict(),str=s=>rev.has(s)?'$'+rev.get(s):s;
+  const P=(v)=>{
+    if(typeof v==='string')return str(v);
+    if(Array.isArray(v))return v.map(P);
+    if(v&&typeof v==='object'){const r={};for(const[k,x]of Object.entries(v)){
+      if(x==null||x===''||(typeof x==='object'&&!Array.isArray(x)&&!Object.keys(x).length))continue;
+      if(['gearWant','calc','fx','k','to','key','early','who'].includes(k))continue;   // 介面偏好與可從特技名補回的欄位
+      if((k==='t'&&x===10000)||(k==='red'&&x===0)||(k==='lv'&&x===50)||(k==='bgMode'&&x==='auto'))continue;
+      r[SK[k]||str(k)]=P(x)}return r}
+    return v};
+  return P(o);
+}
+function unpackObj(o){
+  const {m}=dict(),str=s=>typeof s==='string'&&s[0]==='$'&&m.has(s.slice(1))?m.get(s.slice(1)):s;
+  const U=(v,pk)=>{
+    if(typeof v==='string')return str(v);
+    if(Array.isArray(v))return v.map(x=>U(x));
+    if(v&&typeof v==='object'){const r={};for(const[k,x]of Object.entries(v))r[SKR[k]||str(k)]=U(x);return r}
+    return v};
+  const r=U(o);
+  // 補回預設值
+  if(r.my)r.my.fac??={co:10,arm:5,ka:3,same:false,kaV:2};
+  for(const g of r.my?.gens||[]){g.t??=10000;g.red??=0;g.sl??={};g.pts??={};g.s=[g.s?.[0]||'',g.s?.[1]||''];g.bg??=null}
+  for(const g of r.opp?.gens||[]){g.red??=0;g.lv??=50;g.sl??={};g.bgMode??='auto';g.bg??=null;g.s??=[]}
+  return r;
+}
+const GSLOT=['武器','防具','坐騎','家寶'];
+function packGear(items){   // 每件：名稱.特技.特技值.屬性序號值…（四件固定順序），一件一個字串
+  const {rev}=dict(),h=s=>rev.get(s)||encodeURIComponent(s);
+  return GSLOT.map(sl=>{const it=items.find(x=>x.slot===sl);if(!it)return'';const at=GEAR_OPTIONS.attrs[sl]||[];
+    return[h(it.name),h(it.trait?.n||''),it.trait?.v!=null?Math.round(it.trait.v*10).toString(36):'',...Object.entries(it.attrs||{}).map(([k,v])=>(at.indexOf(k)>=0?at.indexOf(k):h(k))+'_'+Math.round(v*100).toString(36))].join('.')});
+}
+function unpackGear(a){
+  const {m}=dict(),u=s=>m.get(s)||decodeURIComponent(s);
+  return a.map((str,j)=>{if(!str)return null;const sl=GSLOT[j],at=GEAR_OPTIONS.attrs[sl]||[],[nm,tn,tv,...xs]=str.split('.');
+    return{slot:sl,name:u(nm),attrs:Object.fromEntries(xs.map(x=>{const[k,v]=x.split('_');return[/^\d+$/.test(k)?at[+k]:u(k),parseInt(v,36)/100]})),trait:{n:u(tn),v:tv===''?null:parseInt(tv,36)/10}}}).filter(Boolean);
+}
+async function shareUrl(){
+  const m=SHARE_META,o={...m,v:2};
+  if(o.tr0&&o.tr0.every((x,i)=>x===m.my.gens[i]?.t))delete o.tr0;
+  if(o.cur===o.max)delete o.cur;if(o.max===30000)delete o.max;delete o.mtgt;delete o.eng;delete o.v;
+  o.m=o.m==='opp'?1:0;o.seed=o.seed.toString(36);if(!o.start)delete o.start;
+  const F0={co:10,arm:5,ka:3,same:false,kaV:2};if(JSON.stringify(o.my.fac)===JSON.stringify(F0))o.my={...o.my,fac:undefined};
+  if(o.opp)o.opp={...o.opp,preset:undefined};
+  o.my={...o.my,gens:o.my.gens.map(g=>g.gear?.length?{...g,gear:packGear(g.gear)}:g)};
+  const js=JSON.stringify(packObj(o));
+  const z=b64u.enc(await zip(new TextEncoder().encode(js)));
+  return`${location.origin}${location.pathname}#r=${z}`;
+}
+async function readShared(){
+  let m=location.hash.match(/^#r=([\w-]+)/);
+  if(m){const o=unpackObj(JSON.parse(new TextDecoder().decode(await zip(b64u.dec(m[1]),true))));
+    o.v=1;o.m=o.m===1?'opp':'land';o.seed=parseInt(o.seed,36);o.max??=30000;o.cur??=o.max;o.start??=0;o.mtgt=o.m==='opp'?'opp':'land';o.eng=true;
+    for(const g of o.my.gens)if(Array.isArray(g.gear)&&typeof g.gear[0]==='string')g.gear=unpackGear(g.gear);
+    o.tr0??=o.my.gens.map(g=>g.t);return o}
+  m=location.hash.match(/^#s=([\w-]+)/);   // 舊版長連結（v1）
+  if(m)return JSON.parse(new TextDecoder().decode(await zip(b64u.dec(m[1]),true)));
+  return null;
+}
 async function openShared(){
-  const m=location.hash.match(/^#s=([\w-]+)/);if(!m)return;
-  try{const meta=JSON.parse(new TextDecoder().decode(await zip(b64u.dec(m[1]),true)));if(meta.v!==1)throw 0;
+  if(!/^#[rs]=/.test(location.hash))return;
+  try{const meta=await readShared();if(!meta||meta.v!==1)throw 0;
     SHARED=meta;S.my=meta.my;S.teams=[S.my];S.ti=0;S.skLv=meta.skLv;S.max=meta.max;S.cur=meta.cur;S.mtgt=meta.mtgt;S.eng=meta.eng;
     if(meta.opp){S.opp=meta.opp;S.tgt='opp'}if(meta.lv!=null)S.lv=meta.lv;
     S.gt={k:S.my.gens.map(g=>g.n).join('|'),cur:S.cur,t:meta.tr0};S.pend=null;S.dead=0;S.wounded=0;S.log=[];
