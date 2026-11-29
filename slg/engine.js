@@ -197,6 +197,10 @@ const SKFX={
   南予智將:()=>({open:{t:'nanyo',v:hi(10,20),p:hi(17.5,35)/100,dmg:hi(62,124)/100}}),   // 土居清良：前 3 回合敵我全體兵刃傷害降低；友軍普攻後機率追加謀略傷害（「友軍」＝自己以外的友軍武將，Joe 2026-11-25 確認）
   風聲鶴唳:()=>({cast:{t:'fuusei',dmg:hi(83,166)/100,spd:hi(10,20)}}),   // 兵刃＋謀略各一次，速度降低 2 回合
   武士之鑒:()=>({cast:{t:'bushi',dot:hi(54,108)/100,dmg:hi(70,140)/100,dur:2}}),   // 全體潰走（兵刃持續傷害）；目標已潰走則兵刃傷害
+  // 2026-11-29 補建模（事件戰法，說明已收但引擎原本沒算）
+  乘虛而入:()=>({rush:{t:'joukyo',v:hi(70,140),ev:hi(17.5,35)}}),   // 松平家滅亡：普攻後目標武勇智略 -140 點 1 回合；目標已挑釁／牽制 → 自身規避 35%，否則使目標挑釁＋牽制 1 回合
+  同盟姻親:()=>({cast:{t:'konin',v:hi(10,20),share:hi(10,20)/100,dur:2}}),   // 阿市出嫁：自身＋異性友軍單體受傷降低 20%（受智略影響）並分擔其 20% 傷害 2 回合；隊內沒有異性友軍時只有自身減傷（假設）
+  大器之蘊:()=>({open:{t:'taiki',from:5,heal:hi(54,108)/100}}),   // 信長誕生：第 5 回合起每回合恢復我軍群體 2 人（兵力比例最低的 2 人，受智略影響）
 };
 // one skill → what the engine can run
 // 大將技（2026-11-24 起）：固有戰法的「大將技」只在這位武將當大將（gens[0]）時生效。數值照卡面大將技欄（滿級）。
@@ -378,7 +382,7 @@ export function battle(A,B,R=Math.random){
     if(g0){g0.genEv=0;if(g0.tcIn?.genbou){const al=t.gens.slice(1).sort((a,b)=>b.st.統率-a.st.統率)[0];if(al&&BOSSFX[al.skills?.[0]?.name]){al.sk0=al.skills;al.skills=[bossSkill(al.skills[0]),...al.skills.slice(1)]}else g0.genEv=1}}}   // 玄謀：官兵衛當大將時，統率最高的友軍大將技也生效；沒有的話自己 3% 規避   // 大將技：只有大將的固有戰法（skills[0]）生效
   for(const t of T)for(const g of t.gens){
     g.b={...g.st};g.fx={};g.prep=null;g.start=g.troops;
-    g.bx=g.tr?{...(g.bg?.fx||{}),...Object.fromEntries(Object.entries(g.tr).map(([k,v])=>[k,(g.bg?.fx?.[k]||0)+v]))}:(g.bg?.fx||{});g.q=g.bg?.q||null;g.tm=(g.trTm||[]).map(x=>({...x}));g.tc=g.tcIn||{};g.nu=0;g.bs={};g.dmgIn=0;g.phxU=0;g.rokouD=0;g.akaD=0;g.shoD=0;g.haoL=0;g.hoR=0;g.thR=0;g.g1=0;g.maoD=0;g.dr=0;g.hoN=0;g.setD=0;g.ssU=0;g.danD=0;g.kamD=0;g.kikD=0;g.dots=[];g.cnt={反討之計:3,明鏡:2};g.lj=0;g.noPrepR=0;g.first=0;g.sealR=0;g.tn=null;g.sb=[];g.sh=0;g.cb=0;g.imm=0;g.jogeU=0;g.senN=0;g.shuR=0;g.msN=0;
+    g.bx=g.tr?{...(g.bg?.fx||{}),...Object.fromEntries(Object.entries(g.tr).map(([k,v])=>[k,(g.bg?.fx?.[k]||0)+v]))}:(g.bg?.fx||{});g.q=g.bg?.q||null;g.tm=(g.trTm||[]).map(x=>({...x}));g.tc=g.tcIn||{};g.nu=0;g.bs={};g.share=null;g.dmgIn=0;g.phxU=0;g.rokouD=0;g.akaD=0;g.shoD=0;g.haoL=0;g.hoR=0;g.thR=0;g.g1=0;g.maoD=0;g.dr=0;g.hoN=0;g.setD=0;g.ssU=0;g.danD=0;g.kamD=0;g.kikD=0;g.dots=[];g.cnt={反討之計:3,明鏡:2};g.lj=0;g.noPrepR=0;g.first=0;g.sealR=0;g.tn=null;g.sb=[];g.sh=0;g.cb=0;g.imm=0;g.jogeU=0;g.senN=0;g.shuR=0;g.msN=0;
     if(g.tc.lj)g.lj=Math.max(g.lj||0,g.tc.lj);for(const k in g.tc.stAdd||{})g.b[k]+=g.tc.stAdd[k];
     g.wen=g.skills.find(s=>s.fx?.open?.t==='bunbu')?.fx.open||null;g.wc=[0,0];g.go=g.skills.find(s=>s.fx?.open?.t==='gokihata')?.fx.open||null;
     for(const s of g.skills)if(s.self&&s.modeled==='text')for(const k of s.self.ks)g.b[k]+=s.self.v;
@@ -588,6 +592,7 @@ export function battle(A,B,R=Math.random){
     {const p=GP(g,'刹那',.3,1.5);if(p!=null&&round===1&&!g.setD){g.setD=1;v+=Math.round(g.b.速度*p)}}   // 刹那：首回合首次傷害附加兵力流失
     v=Math.min(d.troops,v);
     if(d.merc>0&&d.mercU>=round){const a=Math.min(d.merc,v);d.merc-=a;v-=a;if(v<=0)return{side:dst.side,i:dt,v:0,left:d.troops,dtype,shield:true}}
+    if(d.share&&d.share.until>=round){const m=dst.gens[d.share.by];if(m&&m!==d&&m.troops>0){const a=Math.min(m.troops,Math.round(v*d.share.p));if(a>0){m.troops-=a;m.dmgIn=(m.dmgIn||0)+a;v-=a}}}   // 同盟姻親：分擔友軍受到的傷害
     d.troops-=v;
     if(crit&&dtype==='兵刃'){let p;
       if((p=GP(g,'流星',2,9))!=null&&(g.bs.ryusei||0)<(g.gc.流星>.5?2:1)){g.bs.ryusei=(g.bs.ryusei||0)+1;g.tm.push({k:'critDmg',v:p,until:99})}   // 流星（赤突槍，山縣昌景）：會心後會心傷害 +2~9%，疊 1~2 次
@@ -687,6 +692,10 @@ export function battle(A,B,R=Math.random){
       else if(c.t==='dakki'){for(const j of pickN(aliveIdx(e),2,R)){const d=e.gens[j];let n=0;d.tm=d.tm.filter(x=>{if(n<2&&x.until<99&&x.v>0&&!['weak','weakBlade','weakStrat','statDown','expose'].includes(x.k)){n++;return false}return true});tg.push({side:e.side,i:j,status:'驅散增益'})}g.b.智略+=c.st;g.sb.push({k:'智略',v:c.st,until:round+2})}
       else if(c.t==='combo'){g.cb=round;if(c.imm)g.imm=round;if(c.weak)timed(g,'weak',c.weak,1);tg.push({side:t.side,i,status:'連擊'});
         if(c.ally){const o=pickN(aliveIdx(t).filter(x=>x!==i),1,R)[0];if(o!=null){t.gens[o].cb=round;tg.push({side:t.side,i:o,status:'連擊'})}}}
+      else if(c.t==='konin'){const f=Math.max(.5,Math.min(1.5,1+(g.b.智略-80)/220)),v=c.v*f;   // 「受智略影響」：照治療的智略係數，夾在 0.5~1.5 倍（假設）
+        const fem=FEMALE.has(g.n),j=pickN(aliveIdx(t).filter(x=>x!==i&&FEMALE.has(t.gens[x].n)!==fem),1,R)[0];
+        timed(g,'taken',v,c.dur);tg.push({side:t.side,i,status:`受傷 -${Math.round(v*10)/10}%`});
+        if(j!=null){timed(t.gens[j],'taken',v,c.dur);t.gens[j].share={by:i,p:c.share,until:round+c.dur-1};tg.push({side:t.side,i:j,status:`受傷 -${Math.round(v*10)/10}%、${g.n}分擔 ${Math.round(c.share*100)}% 傷害`})}}
       else if(c.t==='guard')for(const j of pickN(aliveIdx(t),2,R)){timed(t.gens[j],'taken',c.v,c.dur);tg.push({side:t.side,i:j,status:`受傷 -${Math.round(c.v)}%`})}
       else if(c.t==='purge')for(const j of pickN(aliveIdx(t),2,R)){const m=t.gens[j];
         for(const k of['武勇','智略','速度']){m.b[k]+=c.v;m.sb.push({k,v:c.v,until:round+c.dur-1})}
@@ -740,6 +749,7 @@ export function battle(A,B,R=Math.random){
   const evS=(t,i,name,kind,tg)=>ev({type:'skill',side:t.side,i,skill:name,kind,tg:tg.filter(Boolean)});
   // 每回合開始（行動順序決定前）：風林火山旗、歸蝶之舞、鬼若子連擊、上州黃斑、尼御台、諸行無常後半、風姿綽約…
   const IR={
+    taiki:({t,g,i,o,sk})=>{if(round<o.from)return;const hs=aliveIdx(t).sort((a,b)=>t.gens[a].troops/t.gens[a].max-t.gens[b].troops/t.gens[b].max).slice(0,2).map(j=>healTo(t,j,g,o.heal)).filter(Boolean);if(hs.length)evS(t,i,sk.name,sk.kind,hs)},   // 大器之蘊
     stack:({g,o,sk})=>{const ix=ixs(g);if((ix.sk||0)<o.max&&R()<o.p){ix.sk=(ix.sk||0)+1;g.tm.push({k:o.k,v:o.v,until:99});
       if(ix.sk===o.max&&sk?.name==='如水'&&sk===g.skills[0]){const p=GP(g,'定謀',1,5);if(p!=null)g.tm.push({k:'taken',v:p,until:99})}}},   // 定謀（銀白檀塗兜，黑田官兵衛）：如水奇謀疊滿 → 減傷 1~5%   // 如水：每回合機率疊奇謀
     hizen:({t,ti,e,g,i,o})=>{const n=Math.min(3,g.hzQ||0);g.hzQ=0;for(let q=0;q<n;q++){const tg=[];for(const j of pickN(aliveIdx(e),2,R))tg.push(hit(t,ti,i,e,j,o.dmg,'兵刃','被動'));evS(t,i,'肥前之熊','被動',tg)}},   // 上回合累積的反打（近似：下回合開始結算）
@@ -1031,6 +1041,9 @@ export function battle(A,B,R=Math.random){
             if(m.cb===round){const hq=healTo(t,q,g,rx.heal,'統率');if(hq)xt.push(hq)}
             else{const al=aliveIdx(e);if(al.length){const hq=hit(t,ti,q,e,al[Math.floor(R()*al.length)],rx.dmg,'auto','突擊');if(hq)xt.push(hq)}}}
           if(rx?.t==='fall'){const d=e.gens[j];for(const k of['統率','智略']){d.b[k]-=rx.v;d.sb.push({k,v:-rx.v,until:round+1})}t.gens[0].sh+=i===0?1:2}   // 戰意崩壞：目標統率智略-65，大將鐵壁
+          else if(rx?.t==='joukyo'){const d=e.gens[j];for(const k of['武勇','智略']){d.b[k]-=rx.v;d.sb.push({k,v:-rx.v,until:round+1})}
+            if(d.tn&&d.tn.until>=round){timed(g,'evade',rx.ev,1);xt.push({side:t.side,i,status:`規避 ${Math.round(rx.ev*10)/10}%`})}
+            else if(d.troops>0){d.tn={until:round+1,to:i};xt.push({side:e.side,i:j,status:'挑釁、牽制'})}}   // 乘虛而入
           else if(rx?.t==='break'){const d=e.gens[j];d.b.統率-=rx.v;d.sb.push({k:'統率',v:-rx.v,until:round+1})}   // 破甲
           else if(rx?.t==='crit')g.tm.push({k:'crit',v:rx.v,until:round+1})   // 猛擊
           else if(rx?.t==='combo')g.cb=round+1   // 荒切
