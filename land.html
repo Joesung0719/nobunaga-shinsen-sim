@@ -58,6 +58,9 @@ nav.site a[aria-current]{color:var(--ink);background:var(--gold);border-color:va
 .form label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);margin-top:10px}
 input[type=number],select{background:var(--ink);color:var(--paper);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:inherit;font-size:.9rem;width:100%}
 .mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-width:150px}
+.sharebox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px}
+.sharebar{position:sticky;top:0;z-index:50;background:#3a2a12;border-bottom:2px solid #d6b26a;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:.9rem}
+.sharebar .row{display:flex;gap:8px}
 .rep details{border:1px solid var(--line,#3a3328);border-radius:8px;margin:8px 0;background:rgba(255,255,255,.02)}
 .rep summary{cursor:pointer;padding:8px 12px;font-weight:700}
 .rep .rl{max-height:520px;overflow:auto;padding:4px 12px 10px;font-size:.8rem;line-height:1.65;font-variant-numeric:tabular-nums}
@@ -552,6 +555,7 @@ if(SLG){
 // 多隊：S.teams 是所有隊伍，S.my 永遠指向目前編輯的那一隊（舊存檔只有 S.my → 變成第 1 隊）
 if(SLG)S.teams=[S.my];
 else{if(!Array.isArray(S.teams)||!S.teams.length)S.teams=[S.my];S.ti=Math.min(S.ti|0,S.teams.length-1);S.my=S.teams[S.ti]}
+let SHARED=null,SHARE_META=null,SHARE_SEED=null,SHARE_KS=null,SHARE_P=undefined;   // 分享連結：SHARED＝正在看別人分享的那一場
 function load(){
   try{
     const o=JSON.parse(localStorage.getItem(KEY))||{};
@@ -564,6 +568,7 @@ function load(){
   }catch{return{}}
 }
 function save(){
+  if(SHARED)return;   // 看別人分享的戰報時不覆蓋自己的存檔
   // the Q版戰棋 page reads the team's final stats (Lv50 + 配點 + 加成) from here
   try{const p=teamBonus().pct;S.my.calc=S.my.gens.map(m=>{const v=statVals(m,p);return v?Object.fromEntries(v.map(x=>[x.k,Math.round(x.tot*10)/10])):null})}catch{}
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
@@ -715,14 +720,15 @@ function mySplit(){   // 三名武將各自的兵力：上次連戰剩下的，�
   return S.my.gens.map(m=>Math.round(m.t*Math.min(1,S.cur/S.max)));
 }
 function marchEngine(lv,ks,start,P){
-  const my=S.my,me=buildMine(my),tr0=mySplit();
+  const my=S.my,me=buildMine(my),tr0=mySplit(),seed=takeSeed(),R=rng(seed);
+  SHARE_META={v:1,m:'land',lv,ks,start,P:P?{i:P.i,dl:P.dl}:null,tr0,seed,...shareBase()};
   me.gens.forEach((g,i)=>g.troops=Math.min(g.max,tr0[i]));
   const sc=S.max/my.gens.reduce((a,m)=>a+m.t,0),out=[];
   for(let i=start;i<ks.length;i++){
     const G=garrison(ks[i],lv);
     if(i===start&&P)G.gens.forEach((x,j)=>x.troops=Math.min(x.max,P.dl[[2,0,1][j]]));   // 守軍順序：大將、副將、副將 ↔ D.teams 的 [2],[0],[1]
     const m0=me.gens.map(g=>g.troops),e0=G.gens.map(g=>g.troops),a0=sumT(me);
-    const r=battle(me,G);
+    const r=battle(me,G,R);
     const loss=Math.round((a0-sumT(me))*sc),ds=deathShare(lv),dead=Math.round(loss*ds);
     const dl=[G.gens[1].troops,G.gens[2].troops,G.gens[0].troops];
     out.push({k:ks[i],res:r.res,dead,wounded:loss-dead,dl,r:null,
@@ -896,6 +902,7 @@ function renderRep(){
   if(!REP||!ENG())return;
   box.append(el('h3',{style:'margin:0 0 4px'},'查看戰報（引擎逐回合）'),
     el('p',{class:'note'},'格式仿遊戲戰報詳情：每回合依行動順序列出誰發動什麼、傷害與剩餘兵力；左邊色條藍＝我方、紅＝守軍。每筆兵力變化都有列出：治療、離反／吸血、鬼美濃、死守等回復，紫電、反影、霸王、魔王等追加損失，控制與持續傷害的施加和消失；行動標題的殺敵／救援跟遊戲一樣只算這一次行動；表格「救援」是該武將的戰法替我軍（含自己）恢復的總兵力，「受到回復」是該武將被恢復的總兵力。'));
+  box.append(shareBar());
   REP.forEach((w,i)=>box.append(waveNode(w,i===REP.length-1)));
   box.append(renderCompare());
 }
@@ -906,8 +913,9 @@ function attackOpp(){   // ⑤ 對戰隊伍：我方這隊打④設定的對手�
   if(!oppReady()){$('loss').textContent='對手要在④選滿 3 位不同武將。';return}
   const my=S.my,me=buildMine(my),tr0=mySplit();
   me.gens.forEach((g,i)=>g.troops=Math.min(g.max,tr0[i]));
-  const sc=S.max/my.gens.reduce((a,m)=>a+m.t,0),G=buildAuto(oppSpec(),1,trAvg(),S.opp.arm||null);
-  const m0=me.gens.map(g=>g.troops),e0=G.gens.map(g=>g.troops),a0=sumT(me),r=battle(me,G);
+  const sc=S.max/my.gens.reduce((a,m)=>a+m.t,0),G=buildAuto(oppSpec(),1,trAvg(),S.opp.arm||null),seed=takeSeed();
+  SHARE_META={v:1,m:'opp',tr0,seed,...shareBase()};
+  const m0=me.gens.map(g=>g.troops),e0=G.gens.map(g=>g.troops),a0=sumT(me),r=battle(me,G,rng(seed));
   const loss=Math.round((a0-sumT(me))*sc),dead=Math.round(loss*.5),wounded=loss-dead,label=`${G.gens[0].n}隊`;
   REP=[{wave:1,k:null,label,res:r.res,rounds:r.rounds,log:r.log,names:[me.gens.map(g=>g.n),G.gens.map(g=>g.n)],
     t0:[m0,e0],t1:[me.gens.map(g=>g.troops),G.gens.map(g=>g.troops)],spd:[me.gens.map(g=>g.st.速度),G.gens.map(g=>g.st.速度)],stats:[me.gens.map(g=>({...g.st})),G.gens.map(g=>({...g.st}))],arms:[my.arm,G.arm],cont:false}];
@@ -920,9 +928,10 @@ function attackOpp(){   // ⑤ 對戰隊伍：我方這隊打④設定的對手�
 function attack(){
   if(OPPM())return attackOpp();
   const lv=S.lv,n=wavesOf(lv),pool=teamsAt(lv);
-  const P=pendLive();   // a draw less than 5 minutes ago: continue from that team with its remaining troops
+  const P=SHARE_P!==undefined?SHARE_P:pendLive();SHARE_P=undefined;   // a draw less than 5 minutes ago: continue from that team with its remaining troops
   let ks=[],start=0;
-  if(P){ks=P.ks;start=P.i}
+  if(SHARE_KS){ks=SHARE_KS;start=P?P.i:0;SHARE_KS=null}
+  else if(P){ks=P.ks;start=P.i}
   else for(let i=0;i<n;i++){
     if(i===0&&S.team){ks.push(S.team);continue}
     const left=pool.filter(k=>!ks.includes(k));ks.push(pick(left.length?left:pool));
@@ -1849,9 +1858,116 @@ $('nteam').onchange=e=>{S.nteam=+e.target.value;save()};
 $('cmin').onchange=e=>{S.cmin=+e.target.value;if(S.cmax<S.cmin)S.cmax=S.cmin;save();renderRec()};
 $('cmax').onchange=e=>{S.cmax=+e.target.value;if(S.cmin>S.cmax)S.cmin=S.cmax;save();renderRec()};
 
+// ================= 戰報分享（2026-11-29）：分享圖（直式 1080×1920 PNG）＋分享連結（隊伍＋亂數種子編進網址，點開重現同一場） =================
+function rng(a){a>>>=0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}   // mulberry32：同種子＝同一串亂數＝同一場戰鬥
+function takeSeed(){const s=SHARE_SEED??(crypto.getRandomValues(new Uint32Array(1))[0]);SHARE_SEED=null;return s}
+function shareBase(){const my=JSON.parse(JSON.stringify(S.my));delete my.calc;return{my,opp:OPPM()?JSON.parse(JSON.stringify(S.opp)):null,skLv:S.skLv,max:S.max,cur:S.cur,mtgt:S.mtgt||'land',eng:S.eng}}
+const b64u={enc:u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))};
+async function zip(txt,de){const cs=de?new DecompressionStream('deflate-raw'):new CompressionStream('deflate-raw');const b=new Blob([txt]).stream().pipeThrough(cs);return new Uint8Array(await new Response(b).arrayBuffer())}
+async function shareUrl(){const z=await zip(new TextEncoder().encode(JSON.stringify(SHARE_META)));return`${location.origin}${location.pathname}#s=${b64u.enc(z)}`}
+async function openShared(){
+  const m=location.hash.match(/^#s=([\w-]+)/);if(!m)return;
+  try{const meta=JSON.parse(new TextDecoder().decode(await zip(b64u.dec(m[1]),true)));if(meta.v!==1)throw 0;
+    SHARED=meta;S.my=meta.my;S.teams=[S.my];S.ti=0;S.skLv=meta.skLv;S.max=meta.max;S.cur=meta.cur;S.mtgt=meta.mtgt;S.eng=meta.eng;
+    if(meta.opp){S.opp=meta.opp;S.tgt='opp'}if(meta.lv!=null)S.lv=meta.lv;
+    S.gt={k:S.my.gens.map(g=>g.n).join('|'),cur:S.cur,t:meta.tr0};S.pend=null;S.dead=0;S.wounded=0;S.log=[];
+  }catch(e){SHARED=null;console.warn('分享連結讀不到',e)}
+}
+function runShared(){
+  const meta=SHARED;SHARE_SEED=meta.seed;if(meta.m==='land'){SHARE_KS=meta.ks;SHARE_P=meta.P?{...meta.P}:null}
+  attack();
+  const keep=el('button',{class:'sbtn',type:'button'},'把這隊加進我的隊伍'),back=el('button',{class:'chip',type:'button'},'回到我的隊伍');
+  keep.onclick=()=>{let o={};try{o=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+    const ts=Array.isArray(o.teams)?o.teams:[];if(ts.length<3)ts.push(meta.my);else ts[o.ti|0]=meta.my;o.teams=ts;o.ti=ts.indexOf(meta.my);o.my=meta.my;
+    try{localStorage.setItem(KEY,JSON.stringify(o))}catch{}location.href=location.pathname+'#team';location.reload()};
+  back.onclick=()=>{location.href=location.pathname;};
+  document.body.prepend(el('div',{class:'sharebar'},el('span',{},`你正在看別人分享的戰報：${meta.my.gens.map(g=>g.n).join('、')} ${meta.m==='opp'?'對 '+(meta.opp?.gens||[]).map(g=>g.n).join('、'):'打 '+lvName(meta.lv)}。同一組隊伍、同一個亂數種子，戰報跟分享者看到的一樣（不會動到你的存檔）。`),el('div',{class:'row'},back,keep)));
+  setTimeout(()=>$('board')?.scrollIntoView(),200);
+}
+function shareBar(){
+  const bar=el('div',{class:'sharebox'}),img=el('button',{class:'pbtn',type:'button'},'存成分享圖'),lnk=el('button',{class:'pbtn ghost',type:'button'},'複製分享連結'),msg=el('span',{class:'note'});
+  img.onclick=async()=>{msg.textContent='產生圖片中…';try{const c=await drawCard(REP,SHARE_META);const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+    const f=new File([blob],'戰報.png',{type:'image/png'});
+    if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:'真戰模擬戰報'}).catch(()=>{});msg.textContent=''}
+    else{const u=URL.createObjectURL(blob),a=el('a',{href:u,download:'戰報.png'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);msg.textContent='已下載 戰報.png'}}catch(e){msg.textContent='產生失敗：'+e.message}};
+  lnk.onclick=async()=>{try{const u=await shareUrl();
+    if(navigator.share&&matchMedia('(pointer:coarse)').matches)await navigator.share({url:u,title:'真戰模擬戰報'}).catch(()=>{});
+    else{await navigator.clipboard.writeText(u);msg.textContent='連結已複製：對方點開會看到同一隊、同一場戰報'}}catch(e){msg.textContent='複製失敗：'+e.message}};
+  bar.append(img,lnk,msg);return bar;
+}
+const loadImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+async function drawCard(rep,meta){
+  const W=1080,H=1920,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const F='"Noto Serif TC","PingFang TC","Hiragino Mincho ProN","Microsoft JhengHei","WenQuanYi Zen Hei",serif';
+  const font=(s,w=700)=>x.font=`${w} ${s}px ${F}`;
+  const txt=(t,X,Y,o={})=>{x.fillStyle=o.c||'#f3e9d2';x.textAlign=o.a||'left';font(o.s||32,o.w||700);if(o.max){while(x.measureText(t).width>o.max&&(o.s=(o.s||32)-1)>12)font(o.s,o.w||700)}x.fillText(t,X,Y)};
+  const rr=(X,Y,w,h,r)=>{x.beginPath();x.roundRect(X,Y,w,h,r)};
+  const w=rep[rep.length-1],st=repStats(w);
+  // 背景
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1b1712');g.addColorStop(.5,'#241d15');g.addColorStop(1,'#120f0b');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.strokeStyle='rgba(214,178,106,.55)';x.lineWidth=3;rr(24,24,W-48,H-48,28);x.stroke();x.strokeStyle='rgba(214,178,106,.2)';x.lineWidth=1;rr(36,36,W-72,H-72,22);x.stroke();
+  // 標題
+  txt('信長之野望 真戰模擬器',W/2,104,{a:'center',s:40,c:'#d6b26a'});
+  const vs=meta.m==='opp'?`對戰 ${w.label||''}`:`打地 ${lvName(meta.lv)}`;
+  txt(`模擬戰報・${vs}`,W/2,152,{a:'center',s:28,w:400,c:'#bfae8a'});
+  // 勝負
+  const RC={W:'#e0b04a',D:'#a8a29a',L:'#c9493d'},res=meta.m==='land'?(rep.every(r=>r.res==='W')?'W':w.res):w.res;
+  x.save();x.shadowColor=RC[res];x.shadowBlur=40;txt(RES[res],W/2,300,{a:'center',s:150,c:RC[res]});x.restore();
+  const tot=s=>[w.t0[s].reduce((a,b)=>a+b,0),w.t1[s].reduce((a,b)=>a+b,0)];
+  const [a0,a1]=tot(0),[b0,b1]=tot(1);
+  txt(meta.m==='land'&&rep.length>1?`${rep.length} 隊守軍・最後一隊 ${w.rounds} 回合`:`${w.rounds} 回合`,W/2,360,{a:'center',s:30,w:400,c:'#bfae8a'});
+  // 隊伍區塊
+  const team=async(s,Y)=>{
+    const col=s?'#d4574a':'#5aa0e3',lab=s?(meta.m==='opp'?'對手':'守軍'):'我方',arm=ARMN[w.arms[s]]||w.arms[s]||'';
+    x.fillStyle=s?'rgba(212,87,74,.10)':'rgba(90,160,227,.10)';rr(60,Y,W-120,520,22);x.fill();x.strokeStyle=col;x.lineWidth=2;x.stroke();
+    txt(`${lab}　${arm}`,90,Y+50,{s:34,c:col});
+    txt(`兵力 ${fm(s?b0:a0)} → ${fm(s?b1:a1)}`,W-90,Y+50,{a:'right',s:30,w:400});
+    for(let i=0;i<3;i++){
+      const n=w.names[s][i],X=90+i*310,PY=Y+76,pw=280,ph=250,ro=ROSTER.get(n)||{};
+      x.save();rr(X,PY,pw,ph,16);x.clip();x.fillStyle='#2e271d';x.fillRect(X,PY,pw,ph);
+      const im=ro.img!=null?await loadImg(artSrc(ro.img)):null;
+      if(im){const k=Math.max(pw/im.width,ph/im.height),iw=im.width*k,ih=im.height*k;x.drawImage(im,X+(pw-iw)/2,PY,iw,ih)}else txt(n[0],X+pw/2,PY+170,{a:'center',s:120,c:'#6b5c45'});
+      const sh=x.createLinearGradient(0,PY+ph-90,0,PY+ph);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,0,.85)');x.fillStyle=sh;x.fillRect(X,PY+ph-90,pw,90);
+      if(w.t1[s][i]<=0){x.fillStyle='rgba(0,0,0,.55)';x.fillRect(X,PY,pw,ph);txt('潰敗',X+pw/2,PY+140,{a:'center',s:60,c:'#c9493d'})}
+      x.restore();
+      x.strokeStyle=i===0?'#d6b26a':'rgba(214,178,106,.4)';x.lineWidth=i===0?3:1.5;rr(X,PY,pw,ph,16);x.stroke();
+      if(i===0){x.fillStyle='#d6b26a';rr(X+pw-84,PY+10,74,38,8);x.fill();txt('大將',X+pw-47,PY+40,{a:'center',s:24,c:'#1b1712'})}
+      const red=s?(meta.opp?.gens?.find(g=>g.n===n)?.red):meta.my.gens.find(g=>g.n===n)?.red;
+      if(red){x.fillStyle='rgba(120,20,15,.85)';rr(X+pw-70,PY+(i===0?56:10),60,34,8);x.fill();txt('紅'+red,X+pw-40,PY+(i===0?82:36),{a:'center',s:22,c:'#ffd2c8'})}
+      txt(n,X+pw/2,PY+ph-22,{a:'center',s:34,max:pw-20});
+      // 兵力條
+      const t0=w.t0[s][i]||1,f=Math.max(0,w.t1[s][i])/t0;x.fillStyle='rgba(255,255,255,.12)';rr(X,PY+ph+12,pw,10,5);x.fill();x.fillStyle=col;rr(X,PY+ph+12,pw*f,10,5);x.fill();
+      // 戰法（引擎裡實際用的）
+      const sks=s?meta.opp?.gens?.find(g=>g.n===n):meta.my.gens.find(g=>g.n===n);
+      const list=[...new Set([...(sks?[innateOf(n),...sks.s]:[]),...Object.keys(st[s][i].sk)])].filter(Boolean).slice(0,3);
+      list.forEach((k,j)=>txt(`${j===0&&sks?'◆':'・'}${k}${st[s][i].sk[k]?` ×${st[s][i].sk[k]}`:''}`,X+4,PY+ph+60+j*40,{s:27,w:400,c:'#e6dcc4',max:pw-8}));
+    }
+  };
+  await team(0,400);
+  txt('VS',W/2,968,{a:'center',s:44,c:'#d6b26a'});
+  await team(1,1000);
+  // 數據
+  const all=[0,1].flatMap(s=>st[s].map((q,i)=>({s,i,n:w.names[s][i],...q})));
+  const mvp=all.filter(q=>q.s===0).sort((a,b)=>(b.dmg+b.resc)-(a.dmg+a.resc))[0];
+  const kill=s=>st[s].reduce((a,q)=>a+q.dmg,0);
+  let Y=1580;
+  const box=(X,lab,val,sub,col)=>{x.fillStyle='rgba(255,255,255,.04)';rr(X,Y,300,150,16);x.fill();x.strokeStyle='rgba(214,178,106,.35)';x.lineWidth=1.5;x.stroke();
+    txt(lab,X+150,Y+44,{a:'center',s:26,w:400,c:'#bfae8a'});txt(val,X+150,Y+100,{a:'center',s:46,c:col||'#f3e9d2',max:280});if(sub)txt(sub,X+150,Y+134,{a:'center',s:22,w:400,c:'#bfae8a',max:280})};
+  box(75,'我方殺敵',fm(kill(0)),`損兵 ${fm(a0-a1)}`,'#7fb8ef');
+  box(390,'MVP',mvp?.n||'—',mvp?`殺敵 ${fm(mvp.dmg)}${mvp.resc?`・救援 ${fm(mvp.resc)}`:''}`:'','#e0b04a');
+  box(705,meta.m==='opp'?'對手殺敵':'守軍殺敵',fm(kill(1)),`損兵 ${fm(b0-b1)}`,'#e7897d');
+  // 關鍵一擊：單次戰法傷害最高
+  let best=null,rd=0;for(const e of w.log){if(e.type==='round'){rd=e.round;continue}if(e.type!=='skill')continue;const v=(e.tg||[]).filter(t=>t.v!=null&&t.side!==e.side).reduce((a,t)=>a+t.v,0);if(!best||v>best.v)best={v,rd,n:w.names[e.side][e.i],sk:e.skill,s:e.side}}
+  if(best?.v)txt(`關鍵一擊：第 ${best.rd} 回合 ${best.n}【${best.sk}】造成 ${fm(best.v)}`,W/2,1785,{a:'center',s:30,w:400,c:best.s?'#e7897d':'#9ccaf5',max:W-140});
+  txt('nobunaga-shinsen-sim・點分享連結可重看同一場逐回合戰報',W/2,1850,{a:'center',s:22,w:400,c:'#7d6f57'});
+  return c;
+}
+
 function renderAll(){renderAiBar();renderMode();renderLevels();renderRec();renderBuilder();renderPredict();renderTeamSel();renderDefender();renderArmy();renderTabs();renderTab();renderPend()}
 $('nTeams').textContent=Object.keys(D.teams).length;$('nReps').textContent=D.reports.length;
+await openShared();
 trimStock();renderAll();
+if(SHARED)runShared();
 {const h=location.hash.slice(1);if(['land','rec','team','predict','board'].includes(h))setTimeout(()=>document.getElementById(h)?.scrollIntoView(),150)}
 if(SLG){   // bar to send the team back to the Q版戰棋 slot
   const who=`${SLG[1]==='mine'?'我方':'對方'}第 ${+SLG[2]+1} 隊`;
