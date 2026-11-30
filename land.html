@@ -491,7 +491,7 @@ input[type=range]{accent-color:var(--gold)}
 
 <script type="module">
 import {TREES,DIRS,RULE,capOf,dirOf,hasTree,cleanSel,pointsUsed,summary as bgSummary,compile as bgCompile,BASE_TEXT} from './slg/bingaku.js?v=10';
-import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=66';
+import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=67';
 import {rollGear,gearBonus,GEAR_OPTIONS,traitStatus} from './slg/equipment.js?v=4';
 import {makeKit} from './slg/teamlib.js?v=10';
 import {traitFx as traitFxR,armLevel as armLevelR,facsOf as facsOfR,coopPct,FAC_FULL,bossText} from './slg/rules.js?v=2';
@@ -1471,7 +1471,7 @@ function calcOf(my){const old=S.my;S.my=my;try{const p=teamBonus().pct;return my
 const lvlOf=(m,n)=>m.sl?.[n]??S.skLv;
 function buildMine(my){   // 用組隊頁的最終屬性（配點、設施、特性）、兵學、各招戰法等級
   const calc=calcOf(my),names=my.gens.map(m=>m.n),red=Object.fromEntries(my.gens.map(m=>[m.n,m.red||0])),tb=traitBattle(D,names,red);
-  return{name:names[0]+'隊',side:0,arm:my.arm,study:my.study??5,terrain:'平',morale:my.morale??100,gens:my.gens.map((m,i)=>({n:m.n,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,f:D.stats?.[m.n]?.f,
+  return{name:names[0]+'隊',side:0,arm:my.arm,study:my.study??5,terrain:'平',morale:my.morale??100,gens:my.gens.map((m,i)=>({n:m.n,lv:lvOf(m),tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,f:D.stats?.[m.n]?.f,
     st:calc[i]||fullRedStats(D,m.n,names,my.arm,lvOf(m),red,my.fac),gear:m.gear?gearBonus(m.gear,m.n):null,kaho:m.gear?gearBonus(m.gear.filter(x=>x.slot==='家寶'),m.n):null,gearN:m.gear?m.gear.filter(x=>x.trait?.n).length:0,chr:(c=>c?c[0]+c[1]*(lvOf(m)-1):80)(D.stats?.[m.n]?.st?.魅力)+(m.gear||[]).reduce((a,x)=>a+(x.attrs?.魅力||0),0),troops:m.t,max:m.t,
     skills:[innateOf(m.n),...m.s].filter(Boolean).map(n=>KIT.ps(n,lvlOf(m,n))),bg:lvOf(m)<20?null:bgCompile(m.bg,ROSTER.get(m.n)?.r,m.red||0,m.n)}))};   // 兵學 Lv20 才開
 }
@@ -1482,7 +1482,7 @@ function buildAuto(spec,side,troops,arm0,o={}){   // o.bg：兵學依建議配�
   const fac=opp?{...S.my.fac,arm:5,armLv:undefined}:S.my.fac;   // 對手不吃我方自己調的兵種營／兵種等級（維持全滿）
   const stt=spec.map(g=>({n:g.n,red:g.red||0,st:fullRedStats(D,g.n,names,arm,g.lv||50,red,fac)}));
   const pl=KIT.pick(stt,spec.map(g=>(g.s||[]).filter(Boolean)),{},{arm}),tb=traitBattle(D,names,red);
-  return{name:names[0],side,arm,terrain:'平',q:o.q?KIT.quality(stt,pl.sel,arm):null,gens:spec.map((g,i)=>({n:g.n,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,f:D.stats?.[g.n]?.f,st:stt[i].st,troops,max:troops,
+  return{name:names[0],side,arm,terrain:'平',q:o.q?KIT.quality(stt,pl.sel,arm):null,gens:spec.map((g,i)=>({n:g.n,lv:g.lv||50,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,f:D.stats?.[g.n]?.f,st:stt[i].st,troops,max:troops,
     skills:[innateOf(g.n),...pl.sel[i]].filter(Boolean).map(x=>KIT.ps(x,g.sl?.[x]??o.sk??S.skLv)),
     bg:o.bg||(opp&&(g.bgMode||'auto')==='auto')?oppBg(g,i,stt,names,pl):opp&&g.bgMode==='manual'?bgCompile(g.bg,ROSTER.get(g.n)?.r,g.red||0,g.n):null}))};
 }
@@ -1495,12 +1495,12 @@ const armOfG=k=>D.reports.find(r=>r.t===k&&r.ty)?.ty||'騎';
 function garrison(k,lv){const L=D.levels[lv],t=D.teams[k],gs=[t[2],t[0],t[1]],arm=armOfG(k);   // 守軍戰法等級沒有資料，用滿級
   // 2026-11-30 對照實際戰報（五級守軍 蜂須賀家政／栗山善助／仙石權兵衛）：守軍是 0 紅，只有第 1 個特性生效（戰報特性欄只列 堅固III／智謀II／槍術II）；
   // 屬性＝等級成長 ＋ 每 10 級 10 點（蜂須賀家政 統率 111.55 完全吻合，其他人加在哪項未確認，先同樣加統率）× 兵種等級（槍術II → 足輕 Lv2 → ×1.04，三人速度完全吻合）。野盜維持舊算法（已對過戰報）。
-  if(L.bandit)return{name:t[2].n+'隊',side:1,arm,terrain:'城',key:k,gens:gs.map(g=>({n:g.n,st:statsAt(D,g.n,L.glv,g.r),troops:L.per,max:L.per,skills:(BANDIT_SK[g.n]||g.s).map(x=>KIT.ps(x)),bg:null}))};
+  if(L.bandit)return{name:t[2].n+'隊',side:1,arm,terrain:'城',key:k,gens:gs.map(g=>({n:g.n,lv:L.glv,st:statsAt(D,g.n,L.glv,g.r),troops:L.per,max:L.per,skills:(BANDIT_SK[g.n]||g.s).map(x=>KIT.ps(x)),bg:null}))};
   const names=gs.map(g=>g.n),tb=traitBattle(D,names,0),lvA=armLevelR(D,names,arm,0,0).lv;
   return{name:t[2].n+'隊',side:1,arm,terrain:'城',key:k,gens:gs.map((g,i)=>{const st=statsAt(D,g.n,L.glv,g.r),own={};st.統率+=Math.floor(L.glv/10)*10;
     for(const tr of traitsAtRed(D,g.n,0)){const x=traitFxR(D,g.n,tr);if(x.stat)own[x.stat]=(own[x.stat]||0)+x.pct}
     for(const x in st)st[x]=Math.round(st[x]*(1+(lvA*2+(own[x]||0))/100)*100)/100;
-    return{n:g.n,st,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,troops:L.per,max:L.per,skills:g.s.map((x,j)=>KIT.ps(x,G_SKLV[lv]?.[j]??null)),bg:null}})}}
+    return{n:g.n,lv:L.glv,st,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,troops:L.per,max:L.per,skills:g.s.map((x,j)=>KIT.ps(x,G_SKLV[lv]?.[j]??null)),bg:null}})}}
 // 守軍戰法等級（照戰法欄位順序）：Joe 2026-11-30 提供五級守軍＝第 1 招 Lv5、其餘 Lv4（戰報 警戒備至 14.70% 吻合）；其他等級還沒有資料，維持滿級
 const G_SKLV={5:[5,4,4]};
 const keysAt=lv=>Object.keys(D.teams).filter(k=>new RegExp(`^l${lv===BANDIT?10:lv}[a-z]$`).test(k));
