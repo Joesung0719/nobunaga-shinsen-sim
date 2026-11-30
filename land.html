@@ -386,16 +386,10 @@ input[type=range]{accent-color:var(--gold)}
     <div class="advice" id="advice"></div>
     <div class="teambar">
       <div class="tb-box">
-        <h4>COST ／ 兵力</h4>
-        <div class="big" id="costBig"></div>
-        <div class="meter" id="costMeter"><i></i></div>
-        <div class="big" id="troopBig"></div>
-        <button class="sbtn" id="applyTeam" type="button">以此隊出征（兵力補滿）</button>
-      </div>
-      <div class="tb-box">
         <h4>部隊兵種</h4>
         <div class="arms" id="arms" role="group" aria-label="兵種"></div>
         <div class="pills" id="armInfo"></div>
+        <div class="fac" id="armTech"></div>
       </div>
       <div class="tb-box">
         <h4>戰法等級（模擬用）</h4>
@@ -412,14 +406,14 @@ input[type=range]{accent-color:var(--gold)}
     <details class="help">
       <summary>計算方式說明</summary>
       <ul>
-        <li>屬性是 Lv50 推算值：Lv1 屬性 + 成長率 × 49，再加上自由配點（未含裝備）。長條上，灰色是基礎值，青色是配點，金色是 % 加成。</li>
-        <li>自由配點：Lv50 共 50 點（每 10 級 10 點），每 1 紅再加 10 點，可任意分配。配點先加在屬性上，再套用 % 加成。立身出世（豐臣秀吉）解鎖後每 10 級再多 3 點；眾志成城這類「我軍全體某屬性提高」的特性會加到全隊。</li>
+        <li>屬性依每位武將的等級推算（預設 Lv50，可在卡片下方改）：Lv1 屬性 + 成長率 ×（等級 − 1），再加上自由配點（未含裝備）。等級未滿 20 時兵學還沒開，不計入。長條上，灰色是基礎值，青色是配點，金色是 % 加成。</li>
+        <li>自由配點：每 10 級 10 點（Lv50 共 50 點），每 1 紅再加 10 點，可任意分配。配點先加在屬性上，再套用 % 加成。立身出世（豐臣秀吉）解鎖後每 10 級再多 3 點；眾志成城這類「我軍全體某屬性提高」的特性會加到全隊。</li>
         <li>兵學：5★ 最多 5 點、4★ 最多 3 點（3★ 以下沒有），四個方向（武略／陣立／機略／臨戰）只能選一個。每個方向「兵學・奇」三選一、「兵學・正」六項各 2 級。每位武將的奇與正都不一樣，目前只收錄阿江，其他武將可以先選方向（只套用紅度加成）；「奇」不花點、每級 1 點是推估，之後照遊戲修正。兵學效果在 Q版戰棋 的戰鬥中套用（機動的速度不會加在上面的長條裡）。</li>
         <li>特性依紅度解鎖：第 1 個特性固有，第 2～4 個分別要 1、3、5 紅。已解鎖的武威／智慧／領兵／靈巧會加在該武將屬性上。</li>
-        <li>兵種等級 = 兵種營 Lv + 隊中已解鎖的兵種特性（例如馬術III 騎兵 +3、鐵炮大將 鐵炮 +3），每級全屬性 +2%。等級上限 10，隊中每有一位該兵種的「兵種大將」上限再 +1。</li>
+        <li>兵種等級 = 兵種營 Lv + 隊中已解鎖的兵種特性（例如馬術III 騎兵 +3、鐵炮大將 鐵炮 +3），每級全屬性 +2%。等級上限 10，隊中每有一位該兵種的「兵種大將」上限再 +1。兵種營、軍學修習可在「部隊兵種」調整（預設全滿 Lv5）；也可以直接指定兵種等級（例如照戰報準備階段的屬性調整），指定後就不再自動計算。軍學修習只有 Lv5 的數值，Lv1～4 依等級等比例推估。</li>
         <li>協力：三人同勢力時，依協力設施 Lv1–10 加 0.5%～7%。家門：三人同家門時每級加 1%，最高 3%。家門資料尚未收集，請自行勾選。所有加成相加後乘上屬性。</li>
         <li>戰法依類型上色：指揮、主動、突擊、被動、兵種＆陣型。內政戰法不會出現在打地的選單。固有戰法不能傳承。</li>
-        <li>隊伍 Cost 上限 20。⑤ 出征預設改用引擎逐回合計算（可展開逐回合戰報、與實際戰報對照）；也可切回舊的實戰戰報抽樣。</li>
+        <li>兵量：每位武將在卡片下方直接輸入（遊戲每人上限 1 萬，但可以自己打任何數字測試）；⑤ 出征的滿編兵力就是三人合計。⑤ 出征預設改用引擎逐回合計算（可展開逐回合戰報、與實際戰報對照）；也可切回舊的實戰戰報抽樣。</li>
       </ul>
     </details>
     <div class="step-next"><button class="next-link" type="button" data-next="predict">下一步：④ 預測勝率 ↓</button></div>
@@ -451,7 +445,7 @@ input[type=range]{accent-color:var(--gold)}
           <dt>已佔領</dt><dd id="myWins">0</dd>
         </dl>
         <div class="form">
-          <label for="maxTroops">滿編兵力（3 名武將合計）<input id="maxTroops" type="number" min="1000" max="60000" step="100"></label>
+          <label>滿編兵力（3 名武將合計，照③每人兵量）<b id="maxTroops" style="color:var(--paper);font-size:1rem"></b></label>
         </div>
         <div class="row" style="margin-top:10px;flex-wrap:nowrap">
           <button class="sbtn" id="heal" type="button">治療傷兵</button>
@@ -497,7 +491,7 @@ input[type=range]{accent-color:var(--gold)}
 
 <script type="module">
 import {TREES,DIRS,RULE,capOf,dirOf,hasTree,cleanSel,pointsUsed,summary as bgSummary,compile as bgCompile,BASE_TEXT} from './slg/bingaku.js?v=10';
-import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=64';
+import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=65';
 import {rollGear,gearBonus,GEAR_OPTIONS,traitStatus} from './slg/equipment.js?v=4';
 import {makeKit} from './slg/teamlib.js?v=10';
 import {traitFx as traitFxR,armLevel as armLevelR,facsOf as facsOfR,coopPct,FAC_FULL,bossText} from './slg/rules.js?v=2';
@@ -561,7 +555,7 @@ function load(){
     const o=JSON.parse(localStorage.getItem(KEY))||{};
     // 戰法等級改為 Lv1～10（舊版是 1～5）：舊存檔的預設等級與個別等級都作廢，改用新預設
     if(o.rtab==='cheap'||o.rtab==='best'||o.rtab==='official')o.rtab='field';   // 2026-11-21：一鍵推薦預設改成「官方編制」
-    for(const m of[...(o.teams||[]),o.my].filter(Boolean).flatMap(t=>t.gens||[]))if(m.t>10000||m.t===9900)m.t=10000;   // 每人兵力上限 1 萬（Joe）
+    if(o.tFree!==1){for(const m of[...(o.teams||[]),o.my].filter(Boolean).flatMap(t=>t.gens||[]))if(m.t>10000||m.t===9900)m.t=10000;o.tFree=1}   // 每人兵力上限 1 萬（Joe）；2026-11-30 起兵量可自己輸入（含超過 1 萬），舊存檔只修正一次
     if(o.lvScale!==10){delete o.skLv;for(const m of[...(o.teams||[]),o.my].filter(Boolean).flatMap(t=>t.gens||[]))m.sl={};o.lvScale=10}
     if(o.lvFull!==1){delete o.skLv;o.lvFull=1}   // 2026-11-24：預設改成滿級（舊存檔的預設 Lv8 一律改回滿級；個別設定的等級保留）
     return o;
@@ -657,14 +651,18 @@ function renderDefender(){
 }
 
 // ---- my army ----
+function syncMax(){   // ⑤ 的滿編兵力＝目前這隊三人兵量合計（③ 每人兵量為準）；看別人分享的戰報時照連結裡的數字
+  if(SHARED)return;const v=S.my.gens.reduce((a,m)=>a+(+m.t||0),0);if(!v||S.max===v)return;
+  const full=S.cur>=S.max;S.max=v;S.cur=full?v:Math.min(S.cur,v);
+}
 function renderArmy(){
+  syncMax();
   $('myTroops').innerHTML=`${fmt(S.cur)}<small> / ${fmt(S.max)}</small>`;
   $('myBar').style.width=`${Math.max(0,Math.min(1,S.cur/S.max))*100}%`;
   $('myWounded').textContent=fmt(S.wounded);$('myDead').textContent=fmt(S.dead);$('myWins').textContent=String(S.wins);
-  $('maxTroops').value=S.max;
+  $('maxTroops').textContent=fmt(S.max);
   $('go').disabled=S.cur<=0;
 }
-$('maxTroops').onchange=e=>{const v=Math.max(1000,Math.min(60000,+e.target.value||30000));S.cur=Math.min(S.cur,v);if(S.max<v&&S.cur===S.max)S.cur=v;S.max=v;save();renderArmy()};
 $('heal').onclick=()=>{S.cur=Math.min(S.max,S.cur+S.wounded);S.wounded=0;save();renderArmy()};
 $('refill').onclick=()=>{S.cur=S.max;S.wounded=0;save();renderArmy()};
 
@@ -1059,22 +1057,27 @@ const KCOL={指揮:'#5b8fd8',主動:'#d0573c',突擊:'#e3923a',被動:'#4fae7f',
 const kindOf=n=>D.kind?.[n]||null;
 const kindBadge=n=>{const k=kindOf(n);return el('span',{class:'kb',style:k?`background:${KCOL[k]}`:'',title:k?KLABEL[k]||k:'類型未知'},k?k[0]:'？')};
 const SKILL_POOL=SKILLS.filter(([n])=>kindOf(n)!=='內政');
+const GLV=50,MAX_GLV=50;   // 武將等級預設 Lv50（每人可改，1～50）
+const lvOf=m=>m.lv||GLV;
 function normTeam(my){
-  my.fac={co:10,arm:5,ka:3,same:my.fac?.kaV===2?!!my.fac.same:false,kaV:2};   // Joe：建設、勢力一律全滿；家門（+3%）沒有資料，預設不勾，玩家自己勾才算（2026-11-24；舊存檔一律重設成不勾）
+  const f0=my.fac||{},inR=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
+  my.fac={co:10,arm:inR(f0.arm,0,5)?f0.arm:5,ka:3,same:f0.kaV===2?!!f0.same:false,kaV:2};   // Joe：建設、勢力一律全滿；家門（+3%）沒有資料，預設不勾，玩家自己勾才算（2026-11-24；舊存檔一律重設成不勾）
+  if(inR(f0.armLv,0,20))my.fac.armLv=f0.armLv;   // 2026-11-30 Joe：兵種營、兵種等級、軍學修習可自己調（預設全滿、兵種等級自動算）
+  my.study=inR(my.study,0,5)?my.study:5;
   for(const m of my.gens){
+    m.lv=inR(m.lv,1,MAX_GLV)?m.lv:GLV;m.t=Number.isFinite(+m.t)&&+m.t>0?Math.round(+m.t):10000;
     m.s=(m.s||['','']).map(x=>INNATE.has(x)||x===innateOf(m.n)||kindOf(x)==='內政'?'':x);while(m.s.length<2)m.s.push('');   // innate / 內政 picks saved by older versions
     m.sl=Object.fromEntries(Object.entries(m.sl||{}).filter(([n,v])=>(n===innateOf(m.n)||m.s.includes(n))&&v>=1&&v<=MAX_SKILL_LV));
   }
 }
 S.teams.forEach(normTeam);
 const skillArm=n=>D.skillText?.[n]?.arm||null;   // 兵種 skills only work with that 兵種
-const GLV=50;   // attacker level used for the stat preview
 const ST4=['武勇','智略','統率','速度'];
 // free points: +10 per 10 levels and +10 per 紅 (Joe, 2026-10-29)
 // trait text effects beyond the name-based ones: extra free points per 10 levels (立身出世), team-wide stat % (眾志成城)
 const trText=m=>activeTraits(m).map(t=>D.traitText?.[m.n]?.[t]||'');
 const ptsPer10=m=>10+trText(m).reduce((a,t)=>a+(+t.match(/每升10級，獲得(\d+)點自由屬性點/)?.[1]||0),0);
-const ptsPool=m=>Math.floor(GLV/10)*ptsPer10(m)+(m.red||0)*10;
+const ptsPool=m=>Math.floor(lvOf(m)/10)*ptsPer10(m)+(m.red||0)*10;
 function teamStatPct(){
   const o={},parts=[];
   for(const m of S.my.gens)activeTraits(m).forEach(t=>{const x=(D.traitText?.[m.n]?.[t]||'').match(/^我軍全體(武勇|智略|統率|速度)提高([\d.]+)%$/);
@@ -1097,7 +1100,7 @@ const traitsOf=n=>D.stats?.[n]?.traits||[];
 const activeTraits=m=>traitsOf(m.n).filter((_,i)=>(m.red||0)>=RED_AT[i]);
 function armLevel(){   // 兵種等級：slg/rules.js armLevel（引擎同一份，每個特性只算一次）
   const f=S.my.fac,r=armLevelR(D,S.my.gens.map(m=>m.n),S.my.arm,Object.fromEntries(S.my.gens.map(m=>[m.n,m.red||0])),f.arm);
-  return{lv:r.lv,raw:r.raw,cap:r.cap,camp:r.camp,tr:r.tr};
+  return{lv:f.armLv??r.lv,auto:r.lv,manual:f.armLv!=null,raw:r.raw,cap:r.cap,camp:r.camp,tr:r.tr};
 }
 function ownPct(m){const o={};for(const tr of activeTraits(m)){const x=traitFx(tr,m.n);if(x.stat)o[x.stat]=(o[x.stat]||0)+x.pct}return o}
 function teamBonus(){
@@ -1108,9 +1111,9 @@ function teamBonus(){
   const al=armLevel();if(al.lv)parts.push([`${S.my.arm}兵 Lv${al.lv}`,al.lv*2]);
   return{pct:parts.reduce((a,p)=>a+p[1],0),parts};
 }
-function statVals(m,pct){   // per stat: base (Lv50), free points, % bonus, total
+function statVals(m,pct){   // per stat: base (at the general's level), free points, % bonus, total
   const x=D.stats?.[m.n];if(!x)return null;const own=ownPct(m),team=teamStatPct().o;for(const k in team)own[k]=(own[k]||0)+team[k];
-  return ST4.map(k=>{const[b,g]=x.st[k],base=b+g*(GLV-1),a=m.pts?.[k]||0,p=pct+(own[k]||0),tot=(base+a)*(1+p/100);return{k,b,g,base,a,p,tot}});
+  return ST4.map(k=>{const[b,g]=x.st[k],base=b+g*(lvOf(m)-1),a=m.pts?.[k]||0,p=pct+(own[k]||0),tot=(base+a)*(1+p/100);return{k,b,g,base,a,p,tot}});
 }
 
 // ---- pickers (one <dialog>, filled per use) ----
@@ -1243,14 +1246,14 @@ function statBars(m,pct){
     minus.disabled=!x.a;plus.disabled=!left;
     minus.onclick=()=>{m.pts[x.k]=Math.max(0,x.a-5);save();renderBuilder()};
     plus.onclick=()=>{m.pts[x.k]=x.a+Math.min(5,left);save();renderBuilder()};
-    return el('div',{class:'sbar',title:`Lv1 ${x.b}，每級 +${x.g}；Lv50 ${Math.round(x.base)}${x.a?`＋配點 ${x.a}`:''}，加成 +${x.p}%`},
+    return el('div',{class:'sbar',title:`Lv1 ${x.b}，每級 +${x.g}；Lv${lvOf(m)} ${Math.round(x.base)}${x.a?`＋配點 ${x.a}`:''}，加成 +${x.p}%`},
       el('i',{},x.k),
       el('div',{class:'trk'},el('u',{style:w(x.base)}),el('em',{style:w(x.a)}),el('s',{style:w(x.tot-x.base-x.a)})),
       el('b',{},String(Math.round(x.tot))),
       el('div',{class:'step'},minus,el('span',{},String(x.a)),plus));
   });
   return el('div',{class:'bars'},...rows,
-    el('div',{class:'legend'},el('span',{},el('i',{style:'background:#8c7a5c'}),'Lv50'),el('span',{},el('i',{style:'background:#4fb7c8'}),'配點'),el('span',{},el('i',{style:'background:#e3b75a'}),'加成'),
+    el('div',{class:'legend'},el('span',{},el('i',{style:'background:#8c7a5c'}),'Lv'+lvOf(m)),el('span',{},el('i',{style:'background:#4fb7c8'}),'配點'),el('span',{},el('i',{style:'background:#e3b75a'}),'加成'),
       el('span',{class:'left',html:`配點剩 <b>${left}</b> / ${pool}`})));
 }
 // 兵學：5★ 5 點、4★ 3 點，只能選 1 個方向（Joe，2026-10-31）。樹的內容在 slg/bingaku.js。
@@ -1339,12 +1342,13 @@ function renderBuilder(){
     const skills=el('div',{class:'skills'},
       inn?skillTile(inn,'固有',()=>showSkill(inn,'固有戰法（不能傳承）'),m):el('div',{class:'skt empty'},el('span',{class:'kb'},'？'),el('div',{class:'t'},el('b',{},'固有戰法尚未收集')),el('span')),
       ...m.s.map((n,j)=>skillTile(n,`傳承 ${j+1}`,()=>pickSkill(i,j),m)));
-    const tr=el('input',{type:'range',min:'1000',max:'10000',step:'100',value:String(m.t),'aria-label':'兵力'});
-    const tv=el('b',{},fmt(m.t));
-    tr.oninput=()=>{tv.textContent=fmt(+tr.value)};
-    tr.onchange=()=>{m.t=+tr.value;save();renderBuilder()};
+    const lvIn=el('input',{type:'number',min:'1',max:String(MAX_GLV),step:'1',value:String(lvOf(m)),inputmode:'numeric','aria-label':'等級'});
+    lvIn.onchange=()=>{m.lv=Math.max(1,Math.min(MAX_GLV,Math.round(+lvIn.value)||GLV));clampPts(m);save();renderBuilder()};
+    const tr=el('input',{type:'number',min:'1',step:'100',value:String(m.t),inputmode:'numeric','aria-label':'兵量'});
+    tr.onchange=()=>{m.t=Math.max(1,Math.round(+tr.value)||10000);save();renderBuilder();renderArmy()};
+    const tnote=m.t>10000?'超過遊戲每人上限 1 萬（測試用）':lvOf(m)<20?'未滿 Lv20，兵學未開':'';
     box.append(el('div',{class:'slot'+(i===0?' boss':'')},hero,el('div',{class:'body'},
-      reds,statBars(m,bonus.pct),skills,traitTiles(m),bingakuPanel(m,g.r),gearPanel(m),el('label',{class:'troopln'},'兵力',tr,tv))));
+      reds,el('div',{class:'troopln'},el('label',{},'等級 Lv',lvIn),el('label',{},'兵量',tr),tnote?el('small',{class:'note'},tnote):null),statBars(m,bonus.pct),skills,traitTiles(m),bingakuPanel(m,g.r),gearPanel(m))));
   });
   renderTeamBar(bonus);renderTeams();renderStock();renderLvBar();renderAdvice();
 }
@@ -1354,24 +1358,24 @@ function pips(n,cur,on){
   return box;
 }
 function renderTeamBar(bonus){
-  const cost=S.my.gens.reduce((a,m)=>a+(+ROSTER.get(m.n)?.c||0),0),troops=S.my.gens.reduce((a,m)=>a+m.t,0),over=cost>COST_CAP;
-  $('costBig').innerHTML=`<span class="${over?'over':''}">${cost}</span><small> / ${COST_CAP} Cost${over?'（超過上限）':''}</small>`;
-  $('costMeter').className='meter'+(over?' over':'');$('costMeter').firstElementChild.style.width=`${Math.min(1,cost/COST_CAP)*100}%`;
-  $('troopBig').innerHTML=`${fmt(troops)}<small> 兵</small>`;
-  $('applyTeam').disabled=over;
   const al=armLevel();
   $('arms').replaceChildren(...ARMS.map(([k,label])=>{const b=el('button',{type:'button','aria-pressed':String(S.my.arm===k)},el('b',{},k[0]),el('small',{},label));b.onclick=()=>{S.my.arm=k;save();renderBuilder()};return b}));
-  $('armInfo').replaceChildren(el('span',{class:'pill',html:`${S.my.arm}兵 <b>Lv${al.lv}</b>`}),el('span',{class:'pill'},`${ARM_CAMP[S.my.arm]} ${al.camp}`),el('span',{class:'pill'},`特性 +${al.tr}`),el('span',{class:'pill',html:`上限 ${al.cap}${al.raw>al.cap?`（超出 ${al.raw-al.cap} 級無效）`:''}`}));
+  $('armInfo').replaceChildren(el('span',{class:'pill',html:`${S.my.arm}兵 <b>Lv${al.lv}</b>${al.manual?'（手動）':''}`}),el('span',{class:'pill'},`${ARM_CAMP[S.my.arm]} ${al.camp}`),el('span',{class:'pill'},`特性 +${al.tr}`),el('span',{class:'pill',html:`上限 ${al.cap}${al.raw>al.cap?`（超出 ${al.raw-al.cap} 級無效）`:''}`}));
+  const selN=(opts,cur,on,lab)=>{const s=el('select',{'aria-label':lab},...opts.map(([v,t])=>{const o=el('option',{value:String(v)},t);if(String(v)===String(cur))o.selected=true;return o}));s.onchange=()=>{on(s.value);save();renderBuilder()};return s};
+  const rng=(a,b,f=v=>'Lv'+v)=>Array.from({length:b-a+1},(_,i)=>[a+i,f(a+i)]);
+  $('armTech').replaceChildren(
+    el('span',{},ARM_CAMP[S.my.arm]),selN(rng(0,5),S.my.fac.arm,v=>{S.my.fac.arm=+v}, '兵種營等級'),
+    el('span',{},'兵種等級'),selN([['',`自動（Lv${al.auto}）`],...rng(0,al.cap+2)],al.manual?S.my.fac.armLv:'',v=>{if(v==='')delete S.my.fac.armLv;else S.my.fac.armLv=+v},'兵種等級'),
+    el('span',{},'軍學修習'),selN(rng(0,5,v=>v?'Lv'+v:'未研究'),S.my.study??5,v=>{S.my.study=+v},'軍學修習等級'),
+    el('span',{class:'note',style:'grid-column:1/-1'},'兵種營、軍學修習是設施科技（預設全滿 Lv5）。兵種等級預設自動＝兵種營＋隊中兵種特性（不超過上限）；選數字就直接指定。'));
   const fsame=el('input',{type:'checkbox'});fsame.checked=!!S.my.fac.same;fsame.onchange=()=>{S.teams.forEach(t=>t.fac.same=fsame.checked);S.my.fac.same=fsame.checked;save();renderBuilder()};
-  $('fac').replaceChildren(el('span',{class:'note',style:'grid-column:1/-1'},'設施一律假設升到滿：協力 Lv10（三人同勢力才生效，最多 +7%；三人勢力不同時沒有，只能搭「合盟之陣」）、兵種營 Lv5、家門 Lv3（+3%）、軍學修習 Lv5（依兵種給屬性與傷害／受傷％，足輕守禦已計；弓齊射的傷害係數、鐵炮破軍的持續回合截圖沒寫，未計入）。合盟之陣依隊伍自動判定：三個不同勢力才會啟動。'),
+  $('fac').replaceChildren(el('span',{class:'note',style:'grid-column:1/-1'},'協力一律假設升到滿 Lv10（三人同勢力才生效，最多 +7%；三人勢力不同時沒有，只能搭「合盟之陣」）、家門 Lv3（+3%）。兵種營與軍學修習在左邊「部隊兵種」調（軍學修習依兵種給屬性與傷害／受傷％，足輕守禦已計；弓齊射的傷害係數、鐵炮破軍的持續回合截圖沒寫，未計入）。合盟之陣依隊伍自動判定：三個不同勢力才會啟動。'),
     el('label',{style:'grid-column:1/-1'},fsame,'三人同家門（勾了才算家門 +3%）'),
     (()=>{const mi=el('input',{type:'number',min:'0',max:'150',step:'0.1',value:String(S.my.morale??100),style:'width:5em'});mi.onchange=()=>{const v=Math.max(0,Math.min(150,+mi.value||100));S.my.morale=v;save();renderBuilder()};
       const m=S.my.morale??100;return el('label',{style:'grid-column:1/-1'},'士氣 ',mi,` → 造成傷害 ${(K.morale(m)*100).toFixed(2)}%（士氣低於 100 時，每少 1 點傷害 −0.7%；行軍會掉士氣，戰報準備階段有寫）`)})());
   const ts=teamStatPct().parts.map(p=>el('span',{class:'pill'},`${p[0]} +${p[1]}%`));
   $('bonusPills').replaceChildren(...(bonus.parts.length?[el('span',{class:'pill',html:`合計 <b>+${bonus.pct}%</b>`}),...bonus.parts.map(p=>el('span',{class:'pill'},`${p[0]} +${p[1]}%`))]:[el('span',{class:'pill'},'目前沒有加成')]),...ts);
 }
-$('applyTeam').onclick=()=>{S.max=S.my.gens.reduce((a,m)=>a+m.t,0);S.cur=S.max;S.wounded=0;save();renderArmy();
-  $('go').scrollIntoView({behavior:'smooth',block:'center'})};
 
 // ================= 多隊・戰法庫存・戰法等級 =================
 const ALLN=Object.keys(D.stats||{}).filter(n=>D.stats[n].c).sort((a,b)=>D.stats[a].c-D.stats[b].c||a.localeCompare(b,'zh-Hant'));
@@ -1386,7 +1390,7 @@ function autofill(ti,reset){
   if(reset)t.gens.forEach(m=>{m.s=['',''];m.sl={}});
   const names=t.gens.map(m=>m.n);if(names.some(n=>!D.stats?.[n])||new Set(names).size<3)return;
   const red=Object.fromEntries(t.gens.map(m=>[m.n,m.red||0]));
-  let stt;try{stt=t.gens.map(m=>({n:m.n,red:m.red||0,st:fullRedStats(D,m.n,names,t.arm,50,red,t.fac)}))}catch{return}
+  let stt;try{stt=t.gens.map(m=>({n:m.n,red:m.red||0,st:fullRedStats(D,m.n,names,t.arm,lvOf(m),red,t.fac)}))}catch{return}
   const res={};S.teams.forEach((o,oi)=>{if(oi!==ti)o.gens.forEach(m=>m.s.forEach(x=>{if(x)res[x]=(res[x]||0)+1}))});
   const pl=KIT.pick(stt,t.gens.map(m=>m.s.filter(Boolean)),res,{arm:t.arm});
   t.gens.forEach((m,i)=>{const ns=pl.sel[i];m.s=[ns[0]||'',ns[1]||'']});
@@ -1427,7 +1431,7 @@ function renderAdvice(){
   const my=S.my,names=my.gens.map(m=>m.n);
   if(names.some(n=>!D.stats?.[n])||new Set(names).size<3){box.replaceChildren();return}
   const red=Object.fromEntries(my.gens.map(m=>[m.n,m.red||0]));
-  let stt;try{stt=my.gens.map(m=>({n:m.n,red:m.red||0,st:fullRedStats(D,m.n,names,my.arm,50,red,my.fac)}))}catch{return}
+  let stt;try{stt=my.gens.map(m=>({n:m.n,red:m.red||0,st:fullRedStats(D,m.n,names,my.arm,lvOf(m),red,my.fac)}))}catch{return}
   const sel=my.gens.map(m=>m.s.filter(Boolean)),why=WHY[S.ti]||[];
   const checks=KIT.check(stt,sel,my.arm);
   const head=el('h3',{},`玩家建議：第 ${S.ti+1} 隊（${my.arm}兵）每位武將怎麼配`);
@@ -1466,15 +1470,16 @@ function calcOf(my){const old=S.my;S.my=my;try{const p=teamBonus().pct;return my
 const lvlOf=(m,n)=>m.sl?.[n]??S.skLv;
 function buildMine(my){   // 用組隊頁的最終屬性（配點、設施、特性）、兵學、各招戰法等級
   const calc=calcOf(my),names=my.gens.map(m=>m.n),red=Object.fromEntries(my.gens.map(m=>[m.n,m.red||0])),tb=traitBattle(D,names,red);
-  return{name:names[0]+'隊',side:0,arm:my.arm,study:true,terrain:'平',morale:my.morale??100,gens:my.gens.map((m,i)=>({n:m.n,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,f:D.stats?.[m.n]?.f,
-    st:calc[i]||fullRedStats(D,m.n,names,my.arm,50,red,my.fac),gear:m.gear?gearBonus(m.gear,m.n):null,kaho:m.gear?gearBonus(m.gear.filter(x=>x.slot==='家寶'),m.n):null,gearN:m.gear?m.gear.filter(x=>x.trait?.n).length:0,chr:(c=>c?c[0]+c[1]*49:80)(D.stats?.[m.n]?.st?.魅力)+(m.gear||[]).reduce((a,x)=>a+(x.attrs?.魅力||0),0),troops:m.t,max:m.t,
-    skills:[innateOf(m.n),...m.s].filter(Boolean).map(n=>KIT.ps(n,lvlOf(m,n))),bg:bgCompile(m.bg,ROSTER.get(m.n)?.r,m.red||0,m.n)}))};
+  return{name:names[0]+'隊',side:0,arm:my.arm,study:my.study??5,terrain:'平',morale:my.morale??100,gens:my.gens.map((m,i)=>({n:m.n,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,f:D.stats?.[m.n]?.f,
+    st:calc[i]||fullRedStats(D,m.n,names,my.arm,lvOf(m),red,my.fac),gear:m.gear?gearBonus(m.gear,m.n):null,kaho:m.gear?gearBonus(m.gear.filter(x=>x.slot==='家寶'),m.n):null,gearN:m.gear?m.gear.filter(x=>x.trait?.n).length:0,chr:(c=>c?c[0]+c[1]*(lvOf(m)-1):80)(D.stats?.[m.n]?.st?.魅力)+(m.gear||[]).reduce((a,x)=>a+(x.attrs?.魅力||0),0),troops:m.t,max:m.t,
+    skills:[innateOf(m.n),...m.s].filter(Boolean).map(n=>KIT.ps(n,lvlOf(m,n))),bg:lvOf(m)<20?null:bgCompile(m.bg,ROSTER.get(m.n)?.r,m.red||0,m.n)}))};   // 兵學 Lv20 才開
 }
 // 只給武將名／紅度的隊伍（對手、搭配建議候選）：Lv50、戰法依推薦補滿、戰法預設等級
 function buildAuto(spec,side,troops,arm0,o={}){   // o.bg：兵學依建議配滿（我方 AI 配隊用）；o.sk：戰法等級（預設 S.skLv）
   const opp=side===1;
   const names=spec.map(g=>g.n),arm=arm0||bestArm(D,names)||'槍',red=Object.fromEntries(spec.map(g=>[g.n,g.red||0]));
-  const stt=spec.map(g=>({n:g.n,red:g.red||0,st:fullRedStats(D,g.n,names,arm,g.lv||50,red,S.my.fac)}));
+  const fac=opp?{...S.my.fac,arm:5,armLv:undefined}:S.my.fac;   // 對手不吃我方自己調的兵種營／兵種等級（維持全滿）
+  const stt=spec.map(g=>({n:g.n,red:g.red||0,st:fullRedStats(D,g.n,names,arm,g.lv||50,red,fac)}));
   const pl=KIT.pick(stt,spec.map(g=>(g.s||[]).filter(Boolean)),{},{arm}),tb=traitBattle(D,names,red);
   return{name:names[0],side,arm,terrain:'平',q:o.q?KIT.quality(stt,pl.sel,arm):null,gens:spec.map((g,i)=>({n:g.n,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,f:D.stats?.[g.n]?.f,st:stt[i].st,troops,max:troops,
     skills:[innateOf(g.n),...pl.sel[i]].filter(Boolean).map(x=>KIT.ps(x,g.sl?.[x]??o.sk??S.skLv)),
@@ -1903,7 +1908,7 @@ function unpackObj(o){
   const r=U(o);
   // 補回預設值
   if(r.my)r.my.fac??={co:10,arm:5,ka:3,same:false,kaV:2};
-  for(const g of r.my?.gens||[]){g.t??=10000;g.red??=0;g.sl??={};g.pts??={};g.s=[g.s?.[0]||'',g.s?.[1]||''];g.bg??=null}
+  for(const g of r.my?.gens||[]){g.t??=10000;g.lv??=50;g.red??=0;g.sl??={};g.pts??={};g.s=[g.s?.[0]||'',g.s?.[1]||''];g.bg??=null}
   for(const g of r.opp?.gens||[]){g.red??=0;g.lv??=50;g.sl??={};g.bgMode??='auto';g.bg??=null;g.s??=[]}
   return r;
 }
