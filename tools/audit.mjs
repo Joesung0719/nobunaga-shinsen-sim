@@ -17,7 +17,7 @@ for(const n of names){const s=D.stats[n];
   if(!rOf(n))E('沒有稀有度',n);
   if(D.stats[n].r&&CARD.get(n)?.r&&D.stats[n].r!==CARD.get(n).r)E('稀有度兩處不一致',`${n} land.json ${D.stats[n].r} / data.json ${CARD.get(n).r}`);
   if(!FAC6.includes(s.f))E('勢力不在六勢力內',`${n}：${s.f}`);
-  const inn=innateOf(D,n);if(!inn)E('沒有固有戰法',n);else if(!D.skillText[inn])E('固有戰法沒有說明文字',`${n}：${inn}`);
+  const inn=innateOf(D,n);if(!inn)E('沒有固有戰法',n);else if(!D.skillText[inn])(s.npc?W:E)(s.npc?'守軍專屬武將固有戰法沒有說明（抽不到，官方頁只有類型）':'固有戰法沒有說明文字',`${n}：${inn}`);
   if(rOf(n)===5&&(s.traits||[]).length!==4)E('金將特性不足 4 個',`${n}`);
   for(const t of s.traits||[])if(!D.traitText?.[n]?.[t])W('特性沒有說明文字',`${n}「${t}」`);
   for(const k of['武勇','智略','統率','速度'])if(!s.st?.[k])E('能力值缺漏',`${n} ${k}`);

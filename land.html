@@ -491,7 +491,7 @@ input[type=range]{accent-color:var(--gold)}
 
 <script type="module">
 import {TREES,DIRS,RULE,capOf,dirOf,hasTree,cleanSel,pointsUsed,summary as bgSummary,compile as bgCompile,BASE_TEXT} from './slg/bingaku.js?v=10';
-import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=67';
+import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=69';
 import {rollGear,gearBonus,GEAR_OPTIONS,traitStatus} from './slg/equipment.js?v=4';
 import {makeKit} from './slg/teamlib.js?v=10';
 import {traitFx as traitFxR,armLevel as armLevelR,facsOf as facsOfR,coopPct,FAC_FULL,bossText} from './slg/rules.js?v=2';
@@ -1500,9 +1500,19 @@ function garrison(k,lv){const L=D.levels[lv],t=D.teams[k],gs=[t[2],t[0],t[1]],ar
   return{name:t[2].n+'隊',side:1,arm,terrain:'城',key:k,gens:gs.map((g,i)=>{const st=statsAt(D,g.n,L.glv,g.r),own={};st.統率+=Math.floor(L.glv/10)*10;
     for(const tr of traitsAtRed(D,g.n,0)){const x=traitFxR(D,g.n,tr);if(x.stat)own[x.stat]=(own[x.stat]||0)+x.pct}
     for(const x in st)st[x]=Math.round(st[x]*(1+(lvA*2+(own[x]||0))/100)*100)/100;
-    return{n:g.n,lv:L.glv,st,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,troops:L.per,max:L.per,skills:g.s.map((x,j)=>KIT.ps(x,G_SKLV[lv]?.[j]??null)),bg:null}})}}
+    return{n:g.n,lv:L.glv,st,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,troops:L.per,max:L.per,skills:g.s.map((x,j)=>KIT.ps(x,G_SKLV[lv]?.[j]??null)),bg:gBgOf(k,+lv,g.n,i)}})}}
 // 守軍戰法等級（照戰法欄位順序）：Joe 2026-11-30 提供五級守軍＝第 1 招 Lv5、其餘 Lv4（戰報 警戒備至 14.70% 吻合）；其他等級還沒有資料，維持滿級
-const G_SKLV={5:[5,4,4]};
+// 六級守軍：Joe 2026-11-30 提供＝7/6/6（戰報 l6d 宍戶隆家／吉川廣家／毛利輝元）
+const G_SKLV={5:[5,4,4],6:[7,6,6]};
+// 守軍兵學（戰報「準備階段→兵學影響」逐條抄錄；0 紅所以沒有進階加成）。五級戰報沒有兵學；六級 l6d 三人都有，其他隊還沒有資料
+const G_BG_JIN={d:'陣立',q:'生生不息',fx:{takenStrat:3.6,takenBlade:1}},G_BG_KI={d:'機略',q:'破陣之勢',fx:{dmgAct:2.5,dmg:1}};
+const G_BG={l6d:{
+  吉川廣家:{d:'機略',q:'破陣之勢',fx:{dmgAct:2.5,dmgStrat:1}},   // 神算II、多謀I
+  宍戶隆家:{d:'機略',q:'破陣之勢',fx:{dmgAct:2.5,dmg:1}},        // 神算II、鬼氣I
+  毛利輝元:{d:'陣立',q:'生生不息',fx:{takenStrat:3.6,takenBlade:1}}},   // 才氣II、俊才I
+ l6e:{池田恆興:G_BG_JIN,齋藤利三:G_BG_JIN,下方貞清:{d:'機略',q:'破陣之勢',fx:{dmgAct:2.5,dmg:1}}}};
+// 其他六級隊伍還沒有戰報：推估大將＝陣立（生生不息・才氣II・俊才I）、副將＝機略（破陣之勢・神算II・鬼氣I）——兩場 6 人裡 5 人符合
+const gBgOf=(k,lv,n,i)=>G_BG[k]?.[n]||(lv===6?(i===0?G_BG_JIN:G_BG_KI):null);
 const keysAt=lv=>Object.keys(D.teams).filter(k=>new RegExp(`^l${lv===BANDIT?10:lv}[a-z]$`).test(k));
 const pause=()=>new Promise(r=>setTimeout(r));
 // 對手：打土地守軍（依序打完該級所有守軍隊，兵力不補、平局算失敗），或對戰隊伍
