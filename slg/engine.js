@@ -470,9 +470,10 @@ export function battle(A,B,R=Math.random){
   };
   const BG='兵學';
   // 軍學修習（設施，Lv5 全滿；玩家一律滿級）：依隊伍兵種給屬性與傷害／受傷％；t.study 才生效（守軍沒有）
-  for(const t of T)if(t.study){const S=STUDY[t.arm];if(S)for(const g of t.gens){
-    for(const k in S.st)g.b[k]+=S.st[k];
-    if(S.dmg)g.tm.push({k:'dmg',v:S.dmg,until:99});if(S.taken)g.tm.push({k:'taken',v:S.taken,until:99});
+  // t.study：true＝Lv5；數字 0～5＝軍學修習等級（只有 Lv5 數值，Lv1～4 依等級等比例推估，2026-11-30 組隊頁可調）
+  for(const t of T)if(t.study){const S=STUDY[t.arm],f=t.study===true?1:Math.max(0,Math.min(5,+t.study||0))/5;if(S&&f)for(const g of t.gens){
+    for(const k in S.st)g.b[k]+=S.st[k]*f;
+    if(S.dmg)g.tm.push({k:'dmg',v:S.dmg*f,until:99});if(S.taken)g.tm.push({k:'taken',v:S.taken*f,until:99});
   }}
   // 指揮／被動戰法的單純增益（buf）：戰鬥開始時套到自己／全隊／隨機友軍，屬性直接加，其餘走 tm（到第 r 回合）
   for(const t of T)t.gens.forEach(g=>{for(const sk of g.skills)if(sk.buf&&!(sk.arm&&t.arm!==sk.arm))for(const b of sk.buf){
