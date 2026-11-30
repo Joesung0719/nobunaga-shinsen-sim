@@ -109,6 +109,13 @@ const ARMSK={
 // 2026-11-24 起固有／傳授戰法全部有模擬（一領具足傭兵、七十二欺計累計 7 次全體傷害等見 INNFIX）；條件難換算的用期望值，註明在各行。
 // open＝開場／每回合自動生效（指揮、被動）；cast＝主動戰法發動時；rush＝突擊戰法命中時。全部設 buffOnly，劇本隨機抽戰法不會抽到（不改既有劇本）。
 const SKFX={
+  // 守軍專屬武將的固有戰法（Joe 2026-12-01 戰法預覽截圖；畫面是「目前等級→10 級」，1 級值自己回推：Lv5 28.89→40 ⇒ 20→40）
+  犬山離弦:()=>({open:{t:'inu',p:hi(15,30)/100}}),                  // 被動：受到傷害時 15→30% 隨機敵軍單體無策 1 回合
+  一鐵之守:()=>({open:{t:'ittetsu',v:hi(20,40),rounds:3}}),          // 前 3 回合我軍群體(2-3人)武勇 +20→40、必中
+  岡山口奮迅:()=>({open:{t:'okayama',v:hi(15,30),rounds:3}}),        // 前 3 回合我軍群體(2-3人)規避 15→30%
+  薰兜赴義:()=>({open:{t:'kunto',p:hi(35,70)/100,rounds:3,rw:.5}}),  // 前 3 回合自身洞察；每回合行動前 35→70% 連擊或亂舞(傷害率50%)
+  五龍城忠弓:()=>({open:{t:'goryu',v:hi(30,60)/100,dur:2}}),         // 第 2、4、6 回合敵軍單體禁療＋潰走(30→60%，受武勇)，2 回合
+  梅雪縱橫:()=>({open:{t:'baisetsu',v:hi(30,60)/100,dur:2}}),        // 第 3、5 回合敵軍單體混亂 1 回合；第 4 回合敵軍群體(2-3人)水攻(30→60%，受智略)，2 回合
   縱橫馳突:()=>({cast:{t:'combo',imm:true}}),
   前後夾擊:()=>({cast:{t:'combo',ally:true}}),
   氣炎萬丈:()=>({open:{t:'seal',n:2,p:hi(35,70)/100,dec:hi(7,14)/100,rounds:3}}),
@@ -533,6 +540,9 @@ export function battle(A,B,R=Math.random){
     else if(o.t==='taken')for(const m of t.gens)m.tm.push({k:'taken',v:o.v,until:o.rounds});
     else if(o.t==='taunt')g.tm.push({k:'takenAtkRush',v:o.self,until:o.rounds});
     else if(o.t==='qimou'){g.tm.push({k:'critS',v:o.p,until:99});g.tm.push({k:'critSDmg',v:o.dmg,until:99});if(o.n7)g.q72={n:0,need:o.n7,aoe:o.aoe}}
+    else if(o.t==='ittetsu')for(const m of pickN(t.gens,2+Math.floor(R()*2),R)){m.b.武勇+=o.v;m.sb.push({k:'武勇',v:o.v,until:o.rounds});m.sure={until:o.rounds,p:100}}
+    else if(o.t==='okayama')for(const m of pickN(t.gens,2+Math.floor(R()*2),R))m.tm.push({k:'evade',v:o.v,until:o.rounds});
+    else if(o.t==='kunto')g.dong=Math.max(g.dong||0,o.rounds);
     else if(IO[o.t])IO[o.t]({t,ti,e,g,o});
   }})});
   // 協同：隨機友軍單體造成的傷害提高
@@ -613,6 +623,7 @@ export function battle(A,B,R=Math.random){
     if(d.merc>0&&d.mercU>=round){const a=Math.min(d.merc,v);d.merc-=a;v-=a;if(v<=0)return{side:dst.side,i:dt,v:0,left:d.troops,dtype,shield:true}}
     if(d.share&&d.share.until>=round){const m=dst.gens[d.share.by];if(m&&m!==d&&m.troops>0){const a=Math.min(m.troops,Math.round(v*d.share.p));if(a>0){m.troops-=a;m.dmgIn=(m.dmgIn||0)+a;v-=a}}}   // 同盟姻親：分擔友軍受到的傷害
     d.troops-=v;d.wnd=(d.wnd||0)+v*K.woundRate;   // 負傷兵（治療只能救回這部分）
+    if(v>0)for(const sk of d.skills||[]){const o=sk.fx?.open;if(o?.t==='inu'&&R()<o.p){const j=pickN(aliveIdx(src),1,R)[0];if(j!=null){const ok=!resist(src,j,'無策');if(ok)setFx(src,j,'無策',1);aux(sk.name,dst.side,dt,{side:src.side,i:j,status:ok?'無策':'抵抗了「無策」'})}}}   // 犬山離弦：受到傷害時 15→30% 使隨機敵軍單體無策 1 回合
     if(crit&&dtype==='兵刃'){let p;
       if((p=GP(g,'流星',2,9))!=null&&(g.bs.ryusei||0)<(g.gc.流星>.5?2:1)){g.bs.ryusei=(g.bs.ryusei||0)+1;g.tm.push({k:'critDmg',v:p,until:99})}   // 流星（赤突槍，山縣昌景）：會心後會心傷害 +2~9%，疊 1~2 次
       if((p=GP(g,'勇力',4,10))!=null&&g.troops>0&&R()*100<p){const hv=Math.min(g.max-g.troops,Math.round(v*(.15+.05*g.gc.勇力)));if(hv>0){g.troops+=hv;aux('勇力',src.side,s,{side:src.side,i:s,heal:hv,left:g.troops})}}}   // 勇力（片鎌槍，加藤清正）
@@ -648,7 +659,7 @@ export function battle(A,B,R=Math.random){
   const reiyaku=g=>{const p=GP(g,'靈藥',5,20);if(p==null||(g.bs.reiyaku||0)>=(g.gc.靈藥>.5?2:1)||R()>=.3+.2*g.gc.靈藥)return 1;g.bs.reiyaku=(g.bs.reiyaku||0)+1;return 1+p/100};
   const healAmt=(g,rate,sk='智略',fix)=>K.dmgModel==='sz'?rate*((sk==='none'?0:K.healStat*(fix?fix.st:g.b[sk]))+tabAt(K.hTab,K.hSlope,fix?fix.T:g.troops)):Math.sqrt(g.troops)*K.healBase*rate*(1+(g.b[sk]-80)/220);   // fix：休養型（開戰時固定的兵力／屬性）   // sk：治療受哪個屬性影響（預設智略；說明寫「受武勇／統率影響」的傳進來）
   function healTo(t,j,g,rate,sk,fix){
-    const m=t.gens[j];if(!m||m.troops<=0)return null;
+    const m=t.gens[j];if(!m||m.troops<=0||m.noHeal>=round)return null;   // 禁療（五龍城忠弓）
     const raw=healAmt(g,rate,sk,fix)*(1+M(g,'heal')/100)*(1+M(m,'healIn')/100),v=Math.round(Math.max(0,Math.min(m.max-m.troops,raw,K.dmgModel==='sz'?(m.wnd||0):Infinity)));   // 新模型：最多救回負傷兵
     if(K.dmgModel==='sz')m.wnd=Math.max(0,(m.wnd||0)-v);
     const mainK=x=>['武勇','智略','統率'].reduce((a,k)=>x.b[k]>x.b[a]?k:a,'武勇');
@@ -911,6 +922,10 @@ export function battle(A,B,R=Math.random){
         if((p=GP(g,'復甦',.4,.8))!=null&&g.troops<g.max*p&&(g.bs.fukkyu||0)<(g.gc.復甦>.5?2:1)){g.bs.fukkyu=(g.bs.fukkyu||0)+1;const hh=healTo(t,i,g,.3+.2*g.gc.復甦);if(hh)aux('復甦',t.side,i,hh,BG)}   // 復甦
       }
       for(const sk of g.skills){const o=sk.fx?.open;if(!o)continue;
+        if(o.t==='kunto'&&round<=o.rounds&&R()<o.p){if(R()<.5){g.cb=round;evS(t,i,sk.name,'指揮',[{side:t.side,i,status:'連擊'}])}else{g.rwp=1;g.rwu=round;g.rwd=o.rw;evS(t,i,sk.name,'指揮',[{side:t.side,i,status:'亂舞'}])}}
+        if(o.t==='goryu'&&round%2===0&&round<=6){const j=pickN(aliveIdx(e),1,R)[0];if(j!=null){const d=e.gens[j];d.noHeal=Math.max(d.noHeal||0,round+o.dur-1);addDot(t,ti,i,d,sk.name,o.v,'兵刃',o.dur,'潰走');evS(t,i,sk.name,'指揮',[{side:e.side,i:j,status:'禁療・潰走'}])}}
+        if(o.t==='baisetsu'&&(round===3||round===5)){const j=pickN(aliveIdx(e),1,R)[0];if(j!=null){const ok=!resist(e,j,'混亂');if(ok)setFx(e,j,'混亂',1);evS(t,i,sk.name,'指揮',[{side:e.side,i:j,status:ok?'混亂':'抵抗了「混亂」'}])}}
+        if(o.t==='baisetsu'&&round===4){const js=pickN(aliveIdx(e),2+Math.floor(R()*2),R);for(const j of js)addDot(t,ti,i,e.gens[j],sk.name,o.v,'謀略',o.dur,'水攻');if(js.length)evS(t,i,sk.name,'指揮',js.map(j=>({side:e.side,i:j,status:'水攻'})))}
         if(o.t==='seal'&&round<=o.rounds){const p=Math.max(0,o.p-o.dec*(round-1));   // 氣炎萬丈：開戰選定 2 人進入封擊狀態（前 3 回合），每回合機率無法普攻（戰報 2026-11-30）
           if(!g.sealSet){g.sealSet=pickN(aliveIdx(e),o.n,R);for(const d of g.sealSet)e.gens[d].sealSt=Math.max(e.gens[d].sealSt||0,o.rounds)}
           for(const d of g.sealSet)if(e.gens[d].troops>0&&R()<p)e.gens[d].sealR=round}
@@ -1006,7 +1021,7 @@ export function battle(A,B,R=Math.random){
         if(fx.混亂&&tn<0){const fr=aliveIdx(t).filter(x=>x!==i);const k=Math.floor(R()*(al.length+fr.length));
           if(k>=al.length){const fj=fr[k-al.length],hf=hit(t,ti,i,t,fj,1,g.atkS?'謀略':'兵刃','atk');ev({type:'atk',side:t.side,i,tg:hf?[{...hf,confused:true}]:[],combo:sw>0});if(routed(t))break;continue}}   // 混亂：在敵我全部武將中隨機選普攻目標，打到友軍就結束這一擊
         const j=tn>=0?tn:wj,h=hit(t,ti,i,e,j,1,g.atkS?'謀略':'兵刃','atk');
-        const tgs=h?[h]:[];if(rwp&&h&&R()<rwp){const o3=aliveIdx(e).filter(x=>x!==j);if(o3.length){const h4=hit(t,ti,i,e,o3[Math.floor(R()*o3.length)],1,g.atkS?'謀略':'兵刃','atk');if(h4)tgs.push(h4)}}   // 亂舞：普攻時對同隊其他武將造成傷害if(mae&&sw===0&&h)for(const k of aliveIdx(e))if(k!==j){const h2=hit(t,ti,i,e,k,1,'兵刃','atk');if(h2)tgs.push(h2)}   // 槍之又左：強化普攻擴散至敵軍全體
+        const tgs=h?[h]:[];if(rwp&&h&&R()<rwp){const o3=aliveIdx(e).filter(x=>x!==j);if(o3.length){const h4=hit(t,ti,i,e,o3[Math.floor(R()*o3.length)],g.rwu>=round&&g.rwd?g.rwd:1,g.atkS?'謀略':'兵刃','atk');if(h4)tgs.push(h4)}}   // 亂舞：普攻時對同隊其他武將造成傷害if(mae&&sw===0&&h)for(const k of aliveIdx(e))if(k!==j){const h2=hit(t,ti,i,e,k,1,'兵刃','atk');if(h2)tgs.push(h2)}   // 槍之又左：強化普攻擴散至敵軍全體
         ev({type:'atk',side:t.side,i,tg:tgs,combo:sw>0});
         for(const[mi,m]of t.gens.entries()){const p=GP(m,'迅疾',10,40);if(p==null||m.troops<=0)continue;m.bs.jsN=(m.bs.jsN||0)+1;if(m.bs.jsN%3===0&&(m.bs.jsU||0)<2+Math.round(2*m.gc.迅疾)){m.bs.jsU=(m.bs.jsU||0)+1;const hh=healTo(t,lowest(t),m,p/100,'統率');if(hh)aux('迅疾',t.side,mi,hh)}}   // 迅疾（十二間突盔形兜，長宗我部元親）：我軍累計普攻 3 次 → 治療單體
         if(h&&g.tc.tosa&&R()<.7&&g.sb.filter(x=>x.tosa&&x.until>=round).length<4){g.b.智略+=10;g.sb.push({k:'智略',v:10,until:round+1,tosa:1})}   // 土佐基石：普攻後 70% 智略 +10，持續 2 回合，最多疊 4 次
@@ -1101,7 +1116,7 @@ export function battle(A,B,R=Math.random){
   }
   if(round>K.rounds)round=K.rounds;
   while(pend.length){const x=pend.shift();log.push(x);note(x)}reconcile();
-  for(const t of T)for(const g of t.gens){for(const k of['b','fx','prep','bx','q','tm','dots','stBuffs','purged','cnt','lj','first','calmR','grR','sealR','tn','sb','sh','cb','imm','wen','wc','go','pl','ix','lfv','hitBy','cr','k3','baba','rwp','rwu','noPrepR','cz','jogeU','senN','shuR','msN','genEv','cdm','noConf','dong','shc','lh','hz','hzQ','hck','q72','merc','mercU','atkS','amayo','curSk','sealSt','sealSet','wnd'])delete g[k]}
+  for(const t of T)for(const g of t.gens){for(const k of['b','fx','prep','bx','q','tm','dots','stBuffs','purged','cnt','lj','first','calmR','grR','sealR','tn','sb','sh','cb','imm','wen','wc','go','pl','ix','lfv','hitBy','cr','k3','baba','rwp','rwu','noPrepR','cz','jogeU','senN','shuR','msN','genEv','cdm','noConf','dong','shc','lh','hz','hzQ','hck','q72','merc','mercU','atkS','amayo','curSk','sealSt','sealSet','wnd','noHeal','rwd','sure'])delete g[k]}
   ev({type:'end',res});
   return{res,log,rounds:round};
 }
