@@ -215,7 +215,7 @@ export const BOSSFX={
   古今獨步:s=>{s.fx.open.max=10},                                   // 離反疊加 8→10 次
   海道第一:s=>{s.bossTm=[{k:'crit',v:12,from:5,p:.7},{k:'critS',v:12,from:5,p:.7},{k:'critDmg',v:50,from:5,p:.7},{k:'critSDmg',v:50,from:5,p:.7}]},   // 第 5 回合起 70% 機率獲得會心＋奇謀（+50% 傷害）
   地黃八幡:s=>{if(s.status)s.status.p=.44},                         // 控制基礎機率 36%→44%
-  啄木鳥:s=>{s.dmg*=1.1;if(s.status)s.status.p=Math.min(1,s.status.p*1.1)},   // 10% 再發動一次（期望值）
+  啄木鳥:s=>{s.dmg*=1.1;if(s.ally2)s.ally2*=1.1;if(s.status)s.status.p=Math.min(1,s.status.p*1.1)},   // 10% 再發動一次（期望值）
   豐後戰神:s=>{s.fx.open.boss=20},                                  // 主屬性 +20
   怪力無雙:s=>{s.n=[3,3]},                                          // 目標必定 3 人
   旋乾轉坤:s=>{s.dmg=1.46},                                         // 立即傷害率 126%→146%
@@ -282,7 +282,11 @@ const INNFIX={
   比翼連理:s=>{s.dmg*=1.3},                                           // 受積攢治療量影響（期望值 +30%）
   月華鶴影:s=>{s.fx={open:{t:'gekka',v:hi(12.5,25)}}},                 // 友軍每被普攻 4 次自身會心 +25%（最多 2 次）
   天神山殘照:s=>{s.afterAtk=hi(25,50)/100;s.buf=[];s.fx={open:{t:'tenjin',v:hi(30,60),rounds:4}}},   // 普攻後機率謀略傷害；前 4 回合武勇智略遞減加成；第 5 回合混亂智略最高友軍
-  鈴鳴:s=>{s.lowHalf=1},                                               // 我軍兵力 <50% 且低於敵軍時機率減半
+  鈴鳴:s=>{s.lowHalf=1},
+  // 2026-11-30 對照實際戰報（山本勘助／飯富虎昌／阿市 vs 五級守軍）：
+  啄木鳥:s=>{s.ally2=hi(80,160)/100},                                   // 同時由我軍武勇最高者對同一目標造成兵刃傷害（戰報：殺敵記在啄木鳥）；速度影響未建模
+  甲山猛虎:s=>{s.sealDmg=hi(68,136)/100},                               // 目標已處於封擊 → 傷害率 136%（戰報：氣炎萬丈的封擊也算）
+  千軍辟易:s=>{s.status={p:hi(17.5,35)/100,k:['威壓'],dur:1,on:['封擊','無策']}},   // 只對處於封擊或無策的目標判定威壓                                               // 我軍兵力 <50% 且低於敵軍時機率減半
   一念亂志:s=>{s.from=3;s.dec=hi(2.5,5)/100;s.dmg*=1.35},              // 第 3 回合起、每回合機率遞減；35% 武勇更高友軍同時出手（期望值）
   智者樂水:s=>{s.buf=[];s.fx={open:{t:'chisha',v:hi(9,18),up:hi(12,24)}}},
   堅忍不拔:s=>{s.fx.open.st=hi(8,16)},                                  // 非大將：每受 4 次普攻統率 +16%（最多 3 次）
@@ -300,7 +304,7 @@ const INNFIX={
 const PFIX=new Set(['三階菅笠','如水','疾風迅雷','肥前之熊','破竹之勢','比翼連理','月華鶴影','天神山殘照','鈴鳴','一念亂志','智者樂水','堅忍不拔','七十二欺計','一領具足']);
 export function parseSkill(name,D,lv=null){
   curLv=lv;
-  try{const sk=parseSkill0(name,D);if(INNFIX[name]){INNFIX[name](sk);if(PFIX.has(name))delete sk.partial}const c=K.skCal[name];if(c&&sk.dmg){sk.dmg*=c;sk.cal=c}return sk}finally{curLv=null}
+  try{const sk=parseSkill0(name,D);if(INNFIX[name]){INNFIX[name](sk);if(PFIX.has(name))delete sk.partial}const c=K.skCal[name];if(c&&sk.dmg){sk.dmg*=c;sk.cal=c;if(sk.sealDmg)sk.sealDmg*=c}return sk}finally{curLv=null}
 }
 function parseSkill0(name,D){
   const t=D.skillText?.[name],kind=t?.kind||D.kind?.[name]||(t?'?':'主動'),g=t?.g||D.skills?.[name]||'B';
@@ -382,7 +386,7 @@ export function battle(A,B,R=Math.random){
     if(g0){g0.genEv=0;if(g0.tcIn?.genbou){const al=t.gens.slice(1).sort((a,b)=>b.st.統率-a.st.統率)[0];if(al&&BOSSFX[al.skills?.[0]?.name]){al.sk0=al.skills;al.skills=[bossSkill(al.skills[0]),...al.skills.slice(1)]}else g0.genEv=1}}}   // 玄謀：官兵衛當大將時，統率最高的友軍大將技也生效；沒有的話自己 3% 規避   // 大將技：只有大將的固有戰法（skills[0]）生效
   for(const t of T)for(const g of t.gens){
     g.b={...g.st};g.fx={};g.prep=null;g.start=g.troops;
-    g.bx=g.tr?{...(g.bg?.fx||{}),...Object.fromEntries(Object.entries(g.tr).map(([k,v])=>[k,(g.bg?.fx?.[k]||0)+v]))}:(g.bg?.fx||{});g.q=g.bg?.q||null;g.tm=(g.trTm||[]).map(x=>({...x}));g.tc=g.tcIn||{};g.nu=0;g.bs={};g.share=null;g.dmgIn=0;g.phxU=0;g.rokouD=0;g.akaD=0;g.shoD=0;g.haoL=0;g.hoR=0;g.thR=0;g.g1=0;g.maoD=0;g.dr=0;g.hoN=0;g.setD=0;g.ssU=0;g.danD=0;g.kamD=0;g.kikD=0;g.dots=[];g.cnt={反討之計:3,明鏡:2};g.lj=0;g.noPrepR=0;g.first=0;g.sealR=0;g.tn=null;g.sb=[];g.sh=0;g.cb=0;g.imm=0;g.jogeU=0;g.senN=0;g.shuR=0;g.msN=0;
+    g.bx=g.tr?{...(g.bg?.fx||{}),...Object.fromEntries(Object.entries(g.tr).map(([k,v])=>[k,(g.bg?.fx?.[k]||0)+v]))}:(g.bg?.fx||{});g.q=g.bg?.q||null;g.tm=(g.trTm||[]).map(x=>({...x}));g.tc=g.tcIn||{};g.nu=0;g.bs={};g.share=null;g.dmgIn=0;g.phxU=0;g.rokouD=0;g.akaD=0;g.shoD=0;g.haoL=0;g.hoR=0;g.thR=0;g.g1=0;g.maoD=0;g.dr=0;g.hoN=0;g.setD=0;g.ssU=0;g.danD=0;g.kamD=0;g.kikD=0;g.dots=[];g.cnt={反討之計:3,明鏡:2};g.lj=0;g.noPrepR=0;g.first=0;g.sealR=0;g.sealSt=0;g.sealSet=null;g.tn=null;g.sb=[];g.sh=0;g.cb=0;g.imm=0;g.jogeU=0;g.senN=0;g.shuR=0;g.msN=0;
     if(g.tc.lj)g.lj=Math.max(g.lj||0,g.tc.lj);for(const k in g.tc.stAdd||{})g.b[k]+=g.tc.stAdd[k];
     g.wen=g.skills.find(s=>s.fx?.open?.t==='bunbu')?.fx.open||null;g.wc=[0,0];g.go=g.skills.find(s=>s.fx?.open?.t==='gokihata')?.fx.open||null;
     for(const s of g.skills)if(s.self&&s.modeled==='text')for(const k of s.self.ks)g.b[k]+=s.self.v;
@@ -544,6 +548,7 @@ export function battle(A,B,R=Math.random){
     if(p==null||a.troops<=0||(a.bs[key]||0)>=2||R()>=p)return;a.bs[key]=(a.bs[key]||0)+1;const h=hit(T[by[0]],by[0],by[1],tt,j,.2+.4*a.gc[key],'謀略','eq');if(h)aux(key,T[by[0]].side,by[1],h)};
   const setFx=(tt,j,k,dur,by)=>{const d=tt.gens[j];d.fx[k]=Math.max(d.fx[k]||0,dur);if(by)(d.fxBy||(d.fxBy={}))[k]=by;if(CTRLK.has(k))firstBad(d,'不動')};
   const routed=t=>t.gens[0].troops<=0;
+  const isSealed=d=>!!d.fx.封擊||d.sealSt>=round||d.sealR===round;   // 處於封擊狀態（含氣炎萬丈：被選中的 2 人前 3 回合都算封擊狀態，只是每回合機率無法普攻）
   // 專屬裝備：自帶戰法傷害率提高（貫通＝甲山猛虎 3~18%、奇襲＝啄木鳥 4~20%、雷刃＝電光雷轟 2~8%）
   const SKUP={甲山猛虎:['貫通',3,18],啄木鳥:['奇襲',4,20],電光雷轟:['雷刃',2,8]};
   const skUp=(g,sk)=>{const u=SKUP[sk.name];if(!u||sk!==g.skills[0])return 0;const p=GP(g,u[0],u[1],u[2]);return p==null?0:p/100*(sk.cal||1)};
@@ -665,7 +670,9 @@ export function battle(A,B,R=Math.random){
         const pool=[...aliveIdx(e).map(j=>[e,j]),...aliveIdx(t).filter(j=>j!==i).map(j=>[t,j])];
         for(const [side,j] of pickN(pool,nT,R)){const h=hit(t,ti,i,side,j,dR,sk.dtype,sk.kind,!!o?.prepared);if(h)(side===e?tg:allyTg).push(side===e?h:{...h,confused:true})}}
       else{const ids=pickN(aliveIdx(e),nT,R);
-      for(const j of ids){const h=hit(t,ti,i,e,j,dR,sk.dtype,sk.kind,!!o?.prepared);if(h)tg.push(h)}}
+      for(const j of ids){const h=hit(t,ti,i,e,j,sk.sealDmg&&isSealed(e.gens[j])?sk.sealDmg+skUp(g,sk):dR,sk.dtype,sk.kind,!!o?.prepared);if(h)tg.push(h)}}
+      if(sk.ally2){const al=aliveIdx(t),a=al.reduce((x,y)=>t.gens[y].b.武勇>t.gens[x].b.武勇?y:x,al[0]);   // 啄木鳥：武勇最高的友軍（可含自己）對同一目標兵刃傷害
+        if(a!=null)for(const h0 of tg.filter(x=>x.side===e.side&&x.v!=null)){if(e.gens[h0.i].troops<=0)continue;const h=hit(t,ti,a,e,h0.i,sk.ally2,'兵刃',sk.kind);if(h)tg.push({...h,by:a})}}
       if(sk.name==='鬼義重'&&sk===g.skills[0]){const v=65+(GP(g,'威懾',8,35)||0);for(const h of tg){const d=e.gens[h.i];if(h.v==null||d.troops<=0)continue;d.b.統率-=v;d.sb.push({k:'統率',v:-v,until:round});h.status=`統率 -${Math.round(v)}`}}   // 鬼義重：統率降低 65（滿級）；威懾（八文字長義，佐竹義重）再 +8~35
     }
     if(sk.dot){   // 施加持續傷害：同一戰法再次施加只刷新回合、不疊加
@@ -674,7 +681,7 @@ export function battle(A,B,R=Math.random){
         if(old)old.until=round+sk.dot.dur;else if(!kouyou(d)){d.dots.push({name:sk.name,kd:sk.dot.kd,t,ti,i,v:sk.dot.v,dtype:sk.dtype==='auto'?'auto':sk.dtype,until:round+sk.dot.dur,from:round});kekketsu(g,d.dots[d.dots.length-1]);onDebuff(g,t.side,i,d,e.side,j)}}
     }
     if(sk.status){
-      for(const j of (tg.length?tg.map(x=>x.i):pickN(aliveIdx(e),sk.n[1],R)))if(e.gens[j].troops>0&&R()<sk.status.p){
+      for(const j of (tg.length?[...new Set(tg.filter(x=>x.side===e.side).map(x=>x.i))]:pickN(aliveIdx(e),sk.n[1],R)))if(e.gens[j].troops>0&&(!sk.status.on||isSealed(e.gens[j])||e.gens[j].fx.無策)&&R()<sk.status.p){
         const ap=sk.status.k.filter(k=>!resist(e,j,k));for(const k of ap)setFx(e,j,k,sk.status.dur,[ti,i]);
         tg.push({side:e.side,i:j,status:ap.length?ap.join('、'):'抵抗了「'+sk.status.k.join('、')+'」'});ctl.push(j);
       }
@@ -889,7 +896,9 @@ export function battle(A,B,R=Math.random){
         if((p=GP(g,'復甦',.4,.8))!=null&&g.troops<g.max*p&&(g.bs.fukkyu||0)<(g.gc.復甦>.5?2:1)){g.bs.fukkyu=(g.bs.fukkyu||0)+1;const hh=healTo(t,i,g,.3+.2*g.gc.復甦);if(hh)aux('復甦',t.side,i,hh,BG)}   // 復甦
       }
       for(const sk of g.skills){const o=sk.fx?.open;if(!o)continue;
-        if(o.t==='seal'&&round<=o.rounds){const p=Math.max(0,o.p-o.dec*(round-1));for(const d of pickN(aliveIdx(e),o.n,R))if(R()<p)e.gens[d].sealR=round}
+        if(o.t==='seal'&&round<=o.rounds){const p=Math.max(0,o.p-o.dec*(round-1));   // 氣炎萬丈：開戰選定 2 人進入封擊狀態（前 3 回合），每回合機率無法普攻（戰報 2026-11-30）
+          if(!g.sealSet){g.sealSet=pickN(aliveIdx(e),o.n,R);for(const d of g.sealSet)e.gens[d].sealSt=Math.max(e.gens[d].sealSt||0,o.rounds)}
+          for(const d of g.sealSet)if(e.gens[d].troops>0&&R()<p)e.gens[d].sealR=round}
         else if(o.t==='taunt'&&round<=o.rounds&&i!==0){for(const d of pickN(aliveIdx(e),2+Math.floor(R()*2),R))if(R()<o.p)e.gens[d].tn={until:round,to:i}}
         else if(o.t==='keifu'&&round%2===0&&R()<o.p){const hs=aliveIdx(t).sort((a,b)=>t.gens[a].troops/t.gens[a].max-t.gens[b].troops/t.gens[b].max).slice(0,2).map(j=>healTo(t,j,g,o.heal)).filter(Boolean);if(hs.length)ev({type:'skill',side:t.side,i,skill:sk.name,kind:sk.kind,tg:hs})}
         else if(o.t==='ryoku'&&R()<o.p){const al=aliveIdx(t),lo=lowest(t),ids=lo===i?[i,...pickN(al.filter(x=>x!==i),1,R)]:al;const hs=ids.map(j=>healTo(t,j,g,o.heal)).filter(Boolean);if(hs.length)ev({type:'skill',side:t.side,i,skill:sk.name,kind:sk.kind,tg:hs})}
@@ -967,6 +976,7 @@ export function battle(A,B,R=Math.random){
       let sealed=!!fx.封擊||g.sealR===round&&!gearImm(g,'龍牙');
       if(g.imm===round)sealed=false;   // 縱橫馳突：免疫封擊
       if(sealed&&g.q==='冷靜沉著'&&R()<.8){sealed=false;ev({type:'skill',side:t.side,i,skill:'冷靜沉著',kind:BG,tg:[{side:t.side,i,status:'免疫封擊'}]})}
+      if(sealed)ev({type:'seal',side:t.side,i});   // 戰報：「X執行來自【氣炎萬丈】的封擊效果，無法普通攻擊」
       // 虛實自在：10% 連擊（多普通攻擊一次）
       const swings=!sealed?(g.cb===round||(g.q==='虛實自在'&&R()<.1)?2:1):0;
       let gr=g.grR===round?.25:.5;
@@ -1076,7 +1086,7 @@ export function battle(A,B,R=Math.random){
   }
   if(round>K.rounds)round=K.rounds;
   while(pend.length){const x=pend.shift();log.push(x);note(x)}reconcile();
-  for(const t of T)for(const g of t.gens){for(const k of['b','fx','prep','bx','q','tm','dots','stBuffs','purged','cnt','lj','first','calmR','grR','sealR','tn','sb','sh','cb','imm','wen','wc','go','pl','ix','lfv','hitBy','cr','k3','baba','rwp','rwu','noPrepR','cz','jogeU','senN','shuR','msN','genEv','cdm','noConf','dong','shc','lh','hz','hzQ','hck','q72','merc','mercU','atkS','amayo','curSk'])delete g[k]}
+  for(const t of T)for(const g of t.gens){for(const k of['b','fx','prep','bx','q','tm','dots','stBuffs','purged','cnt','lj','first','calmR','grR','sealR','tn','sb','sh','cb','imm','wen','wc','go','pl','ix','lfv','hitBy','cr','k3','baba','rwp','rwu','noPrepR','cz','jogeU','senN','shuR','msN','genEv','cdm','noConf','dong','shc','lh','hz','hzQ','hck','q72','merc','mercU','atkS','amayo','curSk','sealSt','sealSet'])delete g[k]}
   ev({type:'end',res});
   return{res,log,rounds:round};
 }
