@@ -1500,7 +1500,9 @@ function garrison(k,lv){const L=D.levels[lv],t=D.teams[k],gs=[t[2],t[0],t[1]],ar
   return{name:t[2].n+'隊',side:1,arm,terrain:'城',key:k,gens:gs.map((g,i)=>{const st=statsAt(D,g.n,L.glv,g.r),own={};st.統率+=Math.floor(L.glv/10)*10;
     for(const tr of traitsAtRed(D,g.n,0)){const x=traitFxR(D,g.n,tr);if(x.stat)own[x.stat]=(own[x.stat]||0)+x.pct}
     for(const x in st)st[x]=Math.round(st[x]*(1+(lvA*2+(own[x]||0))/100)*100)/100;
-    return{n:g.n,st,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,troops:L.per,max:L.per,skills:g.s.map(x=>KIT.ps(x)),bg:null}})}}
+    return{n:g.n,st,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,troops:L.per,max:L.per,skills:g.s.map((x,j)=>KIT.ps(x,G_SKLV[lv]?.[j]??null)),bg:null}})}}
+// 守軍戰法等級（照戰法欄位順序）：Joe 2026-11-30 提供五級守軍＝第 1 招 Lv5、其餘 Lv4（戰報 警戒備至 14.70% 吻合）；其他等級還沒有資料，維持滿級
+const G_SKLV={5:[5,4,4]};
 const keysAt=lv=>Object.keys(D.teams).filter(k=>new RegExp(`^l${lv===BANDIT?10:lv}[a-z]$`).test(k));
 const pause=()=>new Promise(r=>setTimeout(r));
 // 對手：打土地守軍（依序打完該級所有守軍隊，兵力不補、平局算失敗），或對戰隊伍
