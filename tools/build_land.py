@@ -240,8 +240,8 @@ TORCH = dict(dmg=3, taken=3, range=dict(w=7, h=6), garrison=dict(troops=36000, t
 def info(name, cost):
     n = ALIAS.get(name, name)
     c = cards.get(n)
-    if c: return dict(n=name, c=cost, r=c['r'], img=c['id'])
-    return dict(n=name, c=cost, r=EXTRA_R.get(name, 4))
+    if c: return dict(n=n, c=cost, r=c['r'], img=c['id'])
+    return dict(n=n, c=cost, r=EXTRA_R.get(n, 4))
 
 teams = {}
 for k, gs in T.items():
@@ -336,12 +336,16 @@ PK = {'長野業正', '龍造寺隆信', '伊達政宗', '佐竹義重', '石川
       '大久保長安', '相良義陽', '藤林正保', '種子島時堯', '浦上宗景', '吉岡妙林'}
 S3 = {'真田昌幸', '柿崎景家', '立花誾千代', '阿松', '鈴木佐大夫', '安宅冬康', '伊達輝宗', '加藤嘉明'}
 LIM = {n for n, c in cards.items() if c.get('lim')}   # 限定 cards (data.json "lim"): 劍心永繼 etc., not in 名將登用
+NPC = {'穴山信君', '織田信清', '宍戶隆家', '大野治房', '木村重成', '稻葉重通'}   # 守軍專屬、抽不到（Joe 2026-11-30）：不給季度，不進抽卡池
 for n, x in stats.items():
+    if n in NPC: x['npc'] = 1; continue
     x['season'] = ('限定' if n in LIM else 'PK' if n in PK else 'S1') if n in cards or x.get('r', 5) < 4 else ('S3' if n in S3 else 'S2')   # 3★ and lower outside data.json (2★/1★, 真田大助) are base-game, not S2/S3 shop cards
 # ---- skill category (指揮/主動/突擊/被動/兵種/內政): from skill text, else the innate kind on the general's stat screen ----
 KIND = {'主': '主動', '突': '突擊', '指': '指揮', '被': '被動'}
 kind = {x['inn']: KIND[x['kind']] for x in stats.values() if x['kind'] in KIND}
 kind.update({n: t['kind'] for n, t in det['skills'].items()})
+# 守軍專屬武將的固有戰法：官方武將頁只看得到類型圖示（指／被）與標籤，沒有說明 → 只標類型，不再被當成 A 級主動傷害技猜
+kind.update({'岡山口奮迅': '指揮', '五龍城忠弓': '指揮', '梅雪縱橫': '指揮', '一鐵之守': '指揮', '薰兜赴義': '指揮', '犬山離弦': '被動'})
 out['kind'] = kind
 json.dump(out, open(f'{repo}/land.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('stats', len(stats), 'art', len(art), 'skillText', len(det['skills']))
