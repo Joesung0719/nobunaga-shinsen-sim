@@ -208,10 +208,10 @@ const SKFX={
   以戰養戰:()=>({open:{t:'isen',v:hi(12.5,25)}}),
   神妙劍:()=>({open:{t:'shinmyo',v:hi(12,24),p:hi(42.5,85)/100}}),
   // 2026-11-25 新賽季官方預告（tools/pk_preview.txt，以上線為準）：照預告說明文字；「受XX影響」的縮放照慣例不模擬，取顯示的數值
-  三階菅笠:()=>({open:{t:'sasa',p:hi(17.5,35)/100,heal:hi(73,146)/100,dmg:hi(80,160)/100}}),   // 佐佐成政：自身與武勇最高友軍行動前，累計受傷 ≥20% 最大兵力 → 機率治療（受武勇影響），否則機率兵刃傷害
-  南予智將:()=>({open:{t:'nanyo',v:hi(10,20),p:hi(17.5,35)/100,dmg:hi(62,124)/100}}),   // 土居清良：前 3 回合敵我全體兵刃傷害降低；友軍普攻後機率追加謀略傷害（「友軍」＝自己以外的友軍武將，Joe 2026-11-25 確認）
+  三階菅笠:()=>({open:{t:'sasa',p:hi(17.5,35)/100,heal:hi(73,146)/100,dmg:hi(80,160)/100}}),   // 佐佐成政：自身與武勇最高友軍行動前，上回合受傷 ≥20% 最大兵力 → 機率治療（受武勇影響），否則機率兵刃傷害
+  南予智將:()=>({open:{t:'nanyo',v:hi(15,30),p:hi(17.5,35)/100,dmg:hi(56,112)/100}}),   // 2026-12-02 上線值（預告 10→20%、62→124%）   // 土居清良：前 3 回合敵我全體兵刃傷害降低；友軍普攻後機率追加謀略傷害（「友軍」＝自己以外的友軍武將，Joe 2026-11-25 確認）
   風聲鶴唳:()=>({cast:{t:'fuusei',dmg:hi(83,166)/100,spd:hi(10,20)}}),   // 兵刃＋謀略各一次，速度降低 2 回合
-  武士之鑒:()=>({cast:{t:'bushi',dot:hi(54,108)/100,dmg:hi(70,140)/100,dur:2}}),   // 全體潰走（兵刃持續傷害）；目標已潰走則兵刃傷害
+  武士之鑑:()=>({cast:{t:'bushi',dot:hi(54,108)/100,dmg:hi(70,140)/100,dur:2}}),   // 全體潰走（兵刃持續傷害）；目標已潰走則兵刃傷害
   // 2026-11-29 補建模（事件戰法，說明已收但引擎原本沒算）
   乘虛而入:()=>({rush:{t:'joukyo',v:hi(70,140),ev:hi(17.5,35)}}),   // 松平家滅亡：普攻後目標武勇智略 -140 點 1 回合；目標已挑釁／牽制 → 自身規避 35%，否則使目標挑釁＋牽制 1 回合
   同盟姻親:()=>({cast:{t:'konin',v:hi(10,20),share:hi(10,20)/100,dur:2}}),   // 阿市出嫁：自身＋異性友軍單體受傷降低 20%（受智略影響）並分擔其 20% 傷害 2 回合；隊內沒有異性友軍時只有自身減傷（假設）
@@ -309,12 +309,12 @@ const INNFIX={
   一領具足:s=>{s.fx.open.merc=hi(48,96)/100},                          // 第 3、4 回合全隊獲得傭兵（額外兵力，持續 3 回合）
   // 新賽季預告（以上線為準）
   三階菅笠:s=>{},                                                       // 「累計受到 20% 傷害」已在戰鬥流程實作（只是讓全庫檢查不再標成部分模擬）
-  武士之鑒:s=>{s.arm='騎'},                                             // 適用兵種只有騎兵
+  武士之鑑:s=>{s.arm='騎'},                                             // 適用兵種只有騎兵
   野之虎:s=>{s.fx={open:{t:'atkS'}};s.rushN=true},                     // 普攻變謀略傷害；突擊打敵軍群體 2 人（普攻目標＋另一人）
   當機立斷:s=>{s.fx={rush:{t:'tanki'}}},                                // 先解除目標 2 個增益再打；50% 對重新選的敵軍單體再執行 1 次
   雨夜手拍子:s=>{s.fx={cast:{t:'amayo',v:hi(17.5,35),cd:1}}},           // 自身非自帶主動傷害 +35% 持續 2 回合；發動後冷卻 1 回合
   能鷹隱爪:s=>{delete s.dmg;delete s.heal;s.fx={rush:{t:'nouka',dmg:hi(71,142)/100,heal:hi(65,130)/100}}},   // 隨機 2-4 次，每次 50% 謀略傷害／50% 治療我軍單體（兩者機率各半，Joe 2026-11-25 確認）
-  孤注一擲:s=>{delete s.dmg;delete s.heal;s.fx={rush:{t:'kochu',dmg:hi(80,160)/100,heal:hi(86,172)/100}}},   // 未連擊友軍各打 1 次（智武較高）；連擊中友軍治療（受統率影響）。「80%-160%」＝Lv1→滿級（Joe 2026-11-25 確認）
+  孫注一擲:s=>{delete s.dmg;delete s.heal;s.fx={rush:{t:'kochu',dmg:hi(80,160)/100,heal:hi(86,172)/100}}},   // 未連擊友軍各打 1 次（智武較高）；連擊中友軍治療（受統率影響）。「80%-160%」＝Lv1→滿級（Joe 2026-11-25 確認）
 };
 const PFIX=new Set(['三階菅笠','如水','疾風迅雷','肥前之熊','破竹之勢','比翼連理','月華鶴影','天神山殘照','鈴鳴','一念亂志','智者樂水','堅忍不拔','七十二欺計','一領具足']);
 export function parseSkill(name,D,lv=null){
@@ -404,7 +404,7 @@ export function battle(A,B,R=Math.random){
   const AD=(g,k,v,why)=>{if(!v)return;g.b[k]+=v;g.led.push({k,v,why})};
   for(const t of T)for(const g of t.gens){
     g.b={...g.st};g.led=[];g.fx={};g.prep=null;g.start=g.troops;
-    g.bx=g.tr?{...(g.bg?.fx||{}),...Object.fromEntries(Object.entries(g.tr).map(([k,v])=>[k,(g.bg?.fx?.[k]||0)+v]))}:(g.bg?.fx||{});g.q=g.bg?.q||null;g.tm=(g.trTm||[]).map(x=>({why:'特性',...x}));g.tc=g.tcIn||{};g.nu=0;g.bs={};g.share=null;g.dmgIn=0;g.phxU=0;g.rokouD=0;g.akaD=0;g.shoD=0;g.haoL=0;g.hoR=0;g.thR=0;g.g1=0;g.maoD=0;g.dr=0;g.hoN=0;g.setD=0;g.ssU=0;g.danD=0;g.kamD=0;g.kikD=0;g.dots=[];g.cnt={反討之計:3,明鏡:2};g.lj=0;g.noPrepR=0;g.first=0;g.sealR=0;g.sealSt=0;g.sealSet=null;g.wnd=0;g.tn=null;g.sb=[];g.sh=0;g.cb=0;g.imm=0;g.jogeU=0;g.senN=0;g.shuR=0;g.msN=0;
+    g.bx=g.tr?{...(g.bg?.fx||{}),...Object.fromEntries(Object.entries(g.tr).map(([k,v])=>[k,(g.bg?.fx?.[k]||0)+v]))}:(g.bg?.fx||{});g.q=g.bg?.q||null;g.tm=(g.trTm||[]).map(x=>({why:'特性',...x}));g.tc=g.tcIn||{};g.nu=0;g.bs={};g.share=null;g.dmgIn=0;g.dmgR0=0;g.dmgPrev=0;g.phxU=0;g.rokouD=0;g.akaD=0;g.shoD=0;g.haoL=0;g.hoR=0;g.thR=0;g.g1=0;g.maoD=0;g.dr=0;g.hoN=0;g.setD=0;g.ssU=0;g.danD=0;g.kamD=0;g.kikD=0;g.dots=[];g.cnt={反討之計:3,明鏡:2};g.lj=0;g.noPrepR=0;g.first=0;g.sealR=0;g.sealSt=0;g.sealSet=null;g.wnd=0;g.tn=null;g.sb=[];g.sh=0;g.cb=0;g.imm=0;g.jogeU=0;g.senN=0;g.shuR=0;g.msN=0;
     if(g.tc.lj)g.lj=Math.max(g.lj||0,g.tc.lj);for(const k in g.tc.stAdd||{})AD(g,k,g.tc.stAdd[k],'特性');
     g.wen=g.skills.find(s=>s.fx?.open?.t==='bunbu')?.fx.open||null;g.wc=[0,0];g.go=g.skills.find(s=>s.fx?.open?.t==='gokihata')?.fx.open||null;
     for(const s of g.skills)if(s.self&&s.modeled==='text')for(const k of s.self.ks)AD(g,k,s.self.v,s.name);
@@ -799,7 +799,7 @@ export function battle(A,B,R=Math.random){
       else if(c.t==='endo'){const v=c.v;g.b.武勇+=v;g.sb.push({k:'武勇',v,until:round+1});if(i!==0){g.b.統率+=c.v2;g.sb.push({k:'統率',v:c.v2,until:round+1})}tg.push({side:t.side,i,status:`武勇 +${Math.round(v)}`})}
       else if(c.t==='fuusei'){const j=pickN(aliveIdx(e),1,R)[0];if(j!=null){const d=e.gens[j];for(const dt of['兵刃','謀略']){const h=hit(t,ti,i,e,j,c.dmg,dt,sk.kind,!!o?.prepared);if(h)tg.push(h)}
         if(d.troops>0){d.b.速度-=c.spd;d.sb.push({k:'速度',v:-c.spd,until:round+1});tg.push({side:e.side,i:j,status:`速度 -${Math.round(c.spd)}`})}}}   // 風聲鶴唳
-      else if(c.t==='bushi')for(const j of aliveIdx(e)){const d=e.gens[j];   // 武士之鑒：已潰走 → 兵刃傷害；再施加（刷新）潰走
+      else if(c.t==='bushi')for(const j of aliveIdx(e)){const d=e.gens[j];   // 武士之鑑：已潰走 → 兵刃傷害；再施加（刷新）潰走
         if(d.dots.some(x=>x.kd==='潰走'&&x.until>=round)){const h=hit(t,ti,i,e,j,c.dmg,'兵刃',sk.kind,!!o?.prepared);if(h)tg.push(h)}
         if(d.troops>0){addDot(t,ti,i,d,sk.name,c.dot,'兵刃',c.dur,'潰走');tg.push({side:e.side,i:j,status:'潰走'})}}
       else if(c.t==='amayo'){timed(g,'dmgActNI',c.v,2);g.amayo={until:round+1,heal:c.heal||0};tg.push({side:t.side,i,status:`非自帶主動戰法傷害 +${Math.round(c.v)}%`})}   // 雨夜手拍子
@@ -909,6 +909,7 @@ export function battle(A,B,R=Math.random){
   outer:for(round=1;round<=K.rounds;round++){
     if(round>1)for(const t of T)for(const g of t.gens)if(g.wnd)g.wnd*=K.woundDecay;   // 負傷兵每過一回合約 10% 轉戰死（實測 10.36%）
     ev({type:'round',round});
+    for(const t of T)for(const g of t.gens){g.dmgPrev=g.dmgIn-(g.dmgR0||0);g.dmgR0=g.dmgIn}   // 上回合受到的傷害（三階菅笠）
     for(const t of T)for(const m of t.gens)if(m.troops>0&&m.tc.kentai&&R()<.3){const k=[...CTRLK].find(x=>m.fx[x]>0);if(k){delete m.fx[k];cleaned(t,t.gens.indexOf(m),k)}}   // 懸待表裡：屬性變動時 30% 淨化 1 個負面狀態（每回合最多 1 次，近似每回合判定）
     for(const t of T)for(const m of t.gens)if(m.troops>0)for(const s of m.skills){const o=s.fx?.open;if(o?.t==='kenshin'&&o.boss){const ix=ixs(m);ix.c=Math.min(12,(ix.c||0)+o.boss)}}   // 軍神大將技：每回合行動前額外蓄力
     // 持續性狀態每回合結算（施加後的下一回合起；按施加者當下屬性算，官方是施加時快照，這裡為近似）
@@ -1022,8 +1023,8 @@ export function battle(A,B,R=Math.random){
       // 三階菅笠（佐佐成政）：自身與武勇最高的友軍行動前判定
       for(let mi=0;mi<t.gens.length;mi++){const m=t.gens[mi];if(m.troops<=0)continue;for(const s of m.skills){const o=s.fx?.open;if(o?.t!=='sasa')continue;
         const top=aliveIdx(t).filter(x=>x!==mi).sort((a,b)=>t.gens[b].b.武勇-t.gens[a].b.武勇)[0];if(g!==m&&i!==top)continue;
-        const ix=ixs(m),bs=ix.base||(ix.base={});let h=null;
-        if(g.dmgIn-(bs[i]||0)>=g.max*.2){if(R()<o.p){h=healTo(t,i,m,o.heal,'武勇');bs[i]=g.dmgIn}}   // 治療成功後才重新累計（Joe 2026-11-25 確認）
+        let h=null;
+        if((g.dmgPrev||0)>=g.max*.2){if(R()<o.p)h=healTo(t,i,m,o.heal,'武勇')}   // 上線版：上回合受到的傷害累計達最大兵力 20%（Joe 2026-12-02 遊戲截圖；預告寫「自上次發動後累計」）
         else if(R()<o.p){const al=aliveIdx(e);if(al.length)h=hit(t,ti,mi,e,al[Math.floor(R()*al.length)],o.dmg,'兵刃','指揮')}
         if(h){if(o.boss&&m.sb.filter(x=>x.sasa&&x.until>=round).length<2){m.b.武勇+=o.boss;m.sb.push({k:'武勇',v:o.boss,until:round,sasa:1})}evS(t,mi,s.name,s.kind,[h])}}}
       if(routed(e)){res=ti===0?'W':'L';break outer}
@@ -1145,7 +1146,7 @@ export function battle(A,B,R=Math.random){
           if(sk.rushN&&sk.n[1]>1)for(const q of pickN(aliveIdx(e).filter(x=>x!==j),sk.n[1]-1,R)){const hq=hit(t,ti,i,e,q,dR,sk.dtype,'突擊');if(hq)xt.push(hq)}   // 群體突擊：普攻目標＋另選
           if(rx?.t==='tanki'&&R()<.5){const q=pickN(aliveIdx(e),1,R)[0];if(q!=null){xt.push(...strip(e,q,2));const hq=hit(t,ti,i,e,q,sk.dmg,sk.dtype,'突擊');if(hq)xt.push(hq)}}
           else if(rx?.t==='nouka'){const n=2+Math.floor(R()*3);for(let q=0;q<n;q++){if(R()<.5){const al=aliveIdx(e);if(!al.length)break;const hq=hit(t,ti,i,e,al[Math.floor(R()*al.length)],rx.dmg,'謀略','突擊');if(hq)xt.push(hq)}else{const hq=healTo(t,lowest(t),g,rx.heal);if(hq)xt.push(hq)}}}   // 能鷹隱爪
-          else if(rx?.t==='kochu')for(const q of aliveIdx(t)){if(q===i)continue;const m=t.gens[q];   // 孤注一擲：友軍（不含自己）
+          else if(rx?.t==='kochu')for(const q of aliveIdx(t)){if(q===i)continue;const m=t.gens[q];   // 孫注一擲（官方預告寫孤注一擲）：友軍（不含自己）
             if(m.cb===round){const hq=healTo(t,q,g,rx.heal,'統率');if(hq)xt.push(hq)}
             else{const al=aliveIdx(e);if(al.length){const hq=hit(t,ti,q,e,al[Math.floor(R()*al.length)],rx.dmg,'auto','突擊');if(hq)xt.push(hq)}}}
           if(rx?.t==='fall'){const d=e.gens[j];for(const k of['統率','智略']){d.b[k]-=rx.v;d.sb.push({k,v:-rx.v,until:round+1})}t.gens[0].sh+=i===0?1:2}   // 戰意崩壞：目標統率智略-65，大將鐵壁

@@ -151,7 +151,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.72)}
 <dialog class="sheet" id="sheet"></dialog>
 
 <script type="module">
-import{DIRS,TREES,RULE,capOf,dirOf,BASE_TEXT}from'./slg/bingaku.js';
+import{DIRS,TREES,RULE,capOf,dirOf,BASE_TEXT}from'./slg/bingaku.js?v=11';
 import{armTraits,bossText}from'./slg/rules.js?v=2';
 const [D,CARDS,EXTRA,PROF]=await Promise.all([fetch('land.json',{cache:'no-cache'}).then(r=>r.json()),fetch('data.json',{cache:'no-cache'}).then(r=>r.json()),fetch('generals_extra.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>({})),fetch('profiles.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>null)]);
 const $=id=>document.getElementById(id);
@@ -322,8 +322,8 @@ function previewBox(n){
   if(p.heijo)rows.push(['評定眾技能',`${p.heijo.name}（${p.heijo.cat}）`],['　正面',p.heijo.pos],['　負面',p.heijo.neg]);
   for(const[k,v]of Object.entries(p.ana||{}))rows.push([k,k==='推薦指數'?`${v} / 5`:v]);
   if(p.story)rows.push(['傳記',p.story]);
-  return el('div',{class:'pv'},el('h4',{},'新賽季官方預告',el('span',{class:'tag'},'以上線為準')),
-    el('p',{class:'note',style:'margin:0'},P.note+'。尚未收錄：'+P.unknown.join('、')+'。推算：'+(P.derived||[]).join('；')+'（和其他武將相同）。'),
+  return el('div',{class:'pv'},el('h4',{},p.live?'官方武將解析（上線前公布）':'新賽季官方預告',el('span',{class:'tag'},p.live?'已上線':'以上線為準')),
+    el('p',{class:'note',style:'margin:0'},p.live?`已用遊戲內畫面確認上線數值（${p.live}），屬性、戰法、兵學以上線為準；下面的分析與推薦是官方上線前公布的內容。`:P.note+'。尚未收錄：'+P.unknown.join('、')+'。推算：'+(P.derived||[]).join('；')+'（和其他武將相同）。'),
     el('dl',{},...rows.flatMap(([k,v])=>[el('dt',{},k),el('dd',{},v)])),
     ...(P.teams||[]).filter(tm=>tm.gens.some(g=>g.n===n)).map(tm=>el('p',{class:'note',style:'margin:8px 0 0'},`官方陣容推薦 ${tm.id}（${tm.title}・Cost ${tm.cost}）：${tm.gens.map(g=>g.n+(g.lead?'（大將）':'')).join('、')}。完整戰法與兵學見組隊分析「新賽季預告」。`)));
 }
