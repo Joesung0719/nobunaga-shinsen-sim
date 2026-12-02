@@ -494,12 +494,12 @@ input[type=range]{accent-color:var(--gold)}
 
 <script type="module">
 import {TREES,DIRS,RULE,capOf,dirOf,hasTree,cleanSel,pointsUsed,summary as bgSummary,compile as bgCompile,BASE_TEXT} from './slg/bingaku.js?v=11';
-import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=69';
+import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=70';
 import {rollGear,gearBonus,GEAR_OPTIONS,traitStatus} from './slg/equipment.js?v=4';
 import {makeKit} from './slg/teamlib.js?v=10';
 import {traitFx as traitFxR,armLevel as armLevelR,facsOf as facsOfR,coopPct,FAC_FULL,bossText} from './slg/rules.js?v=2';
 import {adviseBingaku,advisePoints,armReason} from './slg/advisor.js?v=5';
-import {makeAI,aiSearch as aiSearchCore,makePool,allowedArms,armTraits} from './slg/aisearch.js?v=3';
+import {makeAI,aiSearch as aiSearchCore,makePool,allowedArms,armTraits} from './slg/aisearch.js?v=4';
 const D=await (await fetch('land.json',{cache:'no-cache'})).json();
 const artSrc=i=>typeof i==='number'?`img/c${String(i).padStart(3,'0')}.webp`:`img/${i}.webp?v=s3b`;
 const LV=Object.keys(D.levels).map(Number).sort((a,b)=>a-b);
@@ -1777,7 +1777,7 @@ async function aiSearch(locked,redv,say){
   const popular={};const bump=n=>{popular[n]=(popular[n]||0)+1};
   for(const t of OFFICIAL||[])for(const g of t.gens||[])bump(g.n);for(const k of['0','5'])for(const t of RANK?.[k]||[])t.team.forEach(bump);for(const t of RT?.teams||[])t.n.forEach(bump);
   const local=makeAI(D,KIT,{rOf,fac,banditSk:BANDIT_SK});
-  const wp=makePool(new URL('./slg/aiworker.js?v=3',location.href),{target,red:redv,fac,rmap,banditSk:BANDIT_SK,levels:{[BANDIT]:D.levels[BANDIT]}},{fallback:j=>local.evalJob(j,target,redv)});
+  const wp=makePool(new URL('./slg/aiworker.js?v=4',location.href),{target,red:redv,fac,rmap,banditSk:BANDIT_SK,levels:{[BANDIT]:D.levels[BANDIT]}},{fallback:j=>local.evalJob(j,target,redv)});
   try{
     const budget=Math.max(1500,Math.min(3600,wp.n*550));
     const r=await aiSearchCore({D,KIT,pool,locked,cap,costOf,run:wp.run,say,popular,budget});

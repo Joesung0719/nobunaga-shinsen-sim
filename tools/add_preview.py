@@ -15,6 +15,7 @@ pv = {'note': NOTE, 'src': 'Joe 2026-11-25 官方「PK賽季武將全面解析�
       'derived': ['Lv50 屬性＝1 級屬性＋每級成長推算', '戰法 Lv2～9＝Lv1 與滿級之間推算'],   # Joe 2026-11-25：和其他武將一樣用推算
       'gens': {}, 'teams': []}
 team = {}
+live_sk = []   # W 行：已上線確認的事件戰法
 live = {}   # V 行：已上線、用遊戲截圖確認過的武將
 for raw in open(f'{repo}/tools/pk_preview.txt', encoding='utf-8'):
     line = raw.rstrip('\n')
@@ -52,6 +53,8 @@ for raw in open(f'{repo}/tools/pk_preview.txt', encoding='utf-8'):
         pv['gens'].setdefault(f[1], {})['story'] = f[2]
     elif tag == 'A':
         pv['gens'].setdefault(f[1], {}).setdefault('ana', {})[f[2]] = f[3]
+    elif tag == 'W':
+        live_sk.append(f[1])
     elif tag == 'V':
         live[f[1]] = f[2]
     elif tag == 'X':
@@ -70,8 +73,9 @@ for n, src in live.items():
     for sk in (D['innate'].get(n), D['teach'].get(n)):
         if sk in D['skillText']: D['skillText'][sk].pop('pre', None)
     pv['gens'].setdefault(n, {})['live'] = src
+for sk in live_sk: D['skillText'][sk].pop('pre', None)
 # 官方截圖用字和資料庫不同的戰法名（只影響載入，畫面照官方原字顯示）
-pv['alias'] = {'氣勢衝天': '氣勢沖天', '七十二歎計': '七十二欺計', '鐵炮僧兵': '鐵炮僧兵隊'}
+pv['alias'] = {'氣勢衝天': '氣勢沖天', '七十二歎計': '七十二欺計', '鐵炮僧兵': '鐵炮僧兵隊', '孤注一擲': '孫注一擲'}   # 孫注一擲：遊戲內名稱（2026-12-02 截圖）
 D['preview'] = pv
 json.dump(D, open(P, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('live:', ', '.join(live) or '-')
