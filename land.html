@@ -115,7 +115,7 @@ th{position:sticky;top:0;background:#25201c;color:var(--muted);font-weight:500;f
 td.n,th.n{text-align:right}
 .rW{color:var(--gold)} .rD{color:var(--steel)} .rL{color:var(--vermilion)}
 .r5t{color:var(--gold)} .r4t{color:var(--violet)} .r3t{color:var(--steel)}
-.advice{margin-top:14px;display:grid;gap:10px}.advice h3{margin:0;font-family:var(--display);font-size:1rem;color:var(--gold);letter-spacing:.06em}
+.advice{margin-top:14px;display:grid;gap:10px}.advice[hidden]{display:none}.advice h3{margin:0;font-family:var(--display);font-size:1rem;color:var(--gold);letter-spacing:.06em}
 .advice .ac{border:1px solid var(--line);border-radius:6px;background:#171412;padding:10px 12px;font-size:.82rem;line-height:1.6}
 .advice .ac b.nm{color:var(--gold);font-size:.95rem}.advice .ac dl{margin:6px 0 0;display:grid;grid-template-columns:4.2em 1fr;gap:3px 10px}.advice dt{color:var(--muted)}.advice dd{margin:0}.advice dd small{display:block;color:var(--muted);font-size:.76rem}
 .advice .warn{color:#ff9a7a}.advice .okk{color:#8fd19e}.advice .note{color:#c9c2b0}.advice ul{margin:4px 0 0;padding-left:1.2em}
@@ -469,6 +469,8 @@ input[type=range]{accent-color:var(--gold)}
         <div class="gens" id="gens"></div>
       </div>
     </div>
+    <div class="row" style="margin-top:12px;align-items:center;gap:8px"><button class="sbtn" id="aiPlanBtn" type="button" style="width:auto">AI 推薦：怎麼配才打得贏／戰損更低</button><span class="note" id="aiPlanProg" aria-live="polite"></span></div>
+    <div id="aiPlan" class="advice" hidden></div>
     <div id="rep" style="margin-top:14px"></div>
   </section>
 
@@ -907,6 +909,134 @@ function renderRep(){
   box.append(renderCompare());
 }
 
+// ---- ⑤ AI 配置推薦（2026-12-02 Joe）：打不贏／一直打平／打贏但想降低戰損時按按鈕；平常不顯示 ----
+// 以組隊頁這一隊（三位武將、紅度、裝備不變）為基礎，全部用引擎模擬驗證：
+//  ① 現在就能改的：戰法（沿用你的 vs 組隊推薦 KIT.pick，庫存不扣別隊）、配點與兵學（advisor 建議）、兵種（只在特性允許的兵種內，rules.js chooseArm）
+//  ② 還打不贏才看要補什麼：從滿配（Lv50、每人 1 萬、戰法 Lv10、軍學修習 Lv5）往你目前的數值降，依序找最低的 等級→軍學修習→戰法等級→兵力（越難補的越先壓低）
+// 每個方案用同一組亂數種子比較（差異來自配置、不是運氣）；勝率差不到 5% 時選平均戰損低的。
+const armNm=a=>ARMS.find(x=>x[0]===a)?.[1]||a+'兵',PLAN_TH=.8,PLAN_N=60,PLAN_NF=120;
+const planClone=o=>{try{return structuredClone(o)}catch{return JSON.parse(JSON.stringify(o))}};
+function planTarget(){
+  if(OPPM()){const G0=buildAuto(oppSpec(),1,trAvg(),S.opp.arm||null);
+    return{label:`④的對手 ${G0.gens.map(g=>g.n).join('、')}（每人 ${fmt(trAvg())} 兵，同我方平均）`,opp:true,
+      run:(me,R)=>{const a0=sumT(me),r=battle(me,planClone(G0),R);return{res:r.res,loss:a0-sumT(me)}}}}
+  const lv=S.lv,n=wavesOf(lv),pool=teamsAt(lv);
+  return{label:`${lvName(lv)} 土地守軍（${S.team?`第 1 隊 ${D.teams[S.team]?.[2]?.n}隊`:'隨機遭遇'}${n>1?`，${n} 隊依序全勝`:''}）`,opp:false,
+    run:(me,R)=>{const a0=sumT(me),ks=[];
+      for(let i=0;i<n;i++){if(i===0&&S.team){ks.push(S.team);continue}const left=pool.filter(k=>!ks.includes(k)),c=left.length?left:pool;ks.push(c[Math.floor(R()*c.length)])}
+      for(const k of ks){const r=battle(me,garrison(k,lv),R);if(r.res!=='W')return{res:r.res,loss:a0-sumT(me)}}
+      return{res:'W',loss:a0-sumT(me)}}};
+}
+async function planEval(my,T,N,from=0,acc=null){
+  const base=buildMine(my);let w=acc?.W||0,d=acc?.Dn||0,loss=acc?.L||0;
+  for(let i=from;i<N;i++){const r=T.run(planClone(base),rng(90001+i*7919));if(r.res==='W')w++;else if(r.res==='D')d++;loss+=r.loss;if(i%15===14)await pause()}
+  return{W:w,Dn:d,L:loss,n:N,w:w/N,d:d/N,l:1-(w+d)/N,loss:loss/N};
+}
+const planMore=async(c,T,N)=>c.r.n>=N?c.r:(c.r=await planEval(c.my,T,N,c.r.n,c.r));
+const planBetter=(a,b)=>{const sa=a.w+a.d/2,sb=b.w+b.d/2;return Math.abs(sa-sb)>.05?sa>sb:a.loss<b.loss};
+// 依設定產生一隊（不動到存檔）：c={arm,lv,t,slv,study,sk:[[傳承1,傳承2]×3],auto}；auto＝配點與兵學照建議重配
+function planTeam(my0,c){
+  const names=my0.gens.map(m=>m.n),red=Object.fromEntries(my0.gens.map(m=>[m.n,m.red||0]));
+  const fac={...my0.fac};if(c.arm!==my0.arm)delete fac.armLv;
+  const my={...my0,arm:c.arm,study:c.study??my0.study,fac,gens:my0.gens.map((m,i)=>{const s=(c.sk?.[i]||m.s).slice(),inn=innateOf(m.n);
+    const sl=c.slv!=null?Object.fromEntries([inn,...s].filter(Boolean).map(x=>[x,c.slv])):Object.fromEntries(Object.entries(m.sl||{}).filter(([x])=>x===inn||s.includes(x)));
+    return{...m,lv:c.lv??m.lv,t:c.t??m.t,s,sl,pts:{...(m.pts||{})}}})};
+  const ctx=teamCtx(my);
+  my.gens.forEach(g=>{
+    if(c.auto){const st=fullRedStats(D,g.n,names,my.arm,lvOf(g),red,my.fac),sk=[innateOf(g.n),...g.s].filter(Boolean);
+      const b=adviseBingaku(KIT,D,g.n,ROSTER.get(g.n)?.r,sk,st,ctx);g.bg=b?b.sel:null;
+      g.pts=advisePoints(st,ptsPool(g),{kit:KIT,D,n:g.n,skills:sk,team:ctx}).pts}
+    clampPts(g)});
+  return my;
+}
+function planSkills(my0,arm,keep){   // keep＝保留你已選的戰法，只補空格；否則整隊重新推薦（不扣別隊庫存）
+  const names=my0.gens.map(m=>m.n),red=Object.fromEntries(my0.gens.map(m=>[m.n,m.red||0]));
+  try{const stt=names.map(n=>({n,red:red[n],st:fullRedStats(D,n,names,arm,50,red,my0.fac)}));
+    const armOk=x=>!(KIT.kindOf(x)==='兵種'&&KIT.ps(x).arm&&KIT.ps(x).arm!==arm);   // 換兵種時，舊兵種的兵種技不保留
+    const pl=KIT.pick(stt,keep?my0.gens.map(m=>m.s.filter(x=>x&&armOk(x))):names.map(()=>[]),{},{arm});
+    if(!keep&&!KIT.quality(stt,pl.sel,arm).ok)return null;
+    return pl.sel.map(x=>[x[0]||'',x[1]||''])}catch{return null}
+}
+async function aiPlan(){
+  const box=$('aiPlan'),prog=$('aiPlanProg'),btn=$('aiPlanBtn');
+  if(!ready(S.my)){box.hidden=false;box.replaceChildren(el('p',{class:'note'},'我方要在組隊頁選滿 3 位不同、有屬性資料的武將。'));return}
+  if(OPPM()&&!oppReady()){box.hidden=false;box.replaceChildren(el('p',{class:'note'},'對手要在④選滿 3 位不同武將。'));return}
+  btn.disabled=true;box.hidden=false;box.replaceChildren(el('p',{class:'note'},'推估中…（全部用引擎模擬，約 10～40 秒）'));
+  const say=t=>{prog.textContent=t};
+  try{
+    const my0=planClone(S.my),T=planTarget(),names=my0.gens.map(m=>m.n);
+    const curLv=Math.min(...my0.gens.map(lvOf)),curT=my0.gens.map(m=>m.t),curSl=Math.min(...my0.gens.flatMap(m=>[innateOf(m.n),...m.s].filter(Boolean).map(x=>lvlOf(m,x)))),curSt=my0.study??5;
+    const mk=c=>({c,my:planTeam(my0,c),r:null});
+    // 目前配置
+    say('模擬目前配置…');
+    const cur={c:{arm:my0.arm},my:my0,r:await planEval(my0,T,PLAN_NF)};
+    // ① 現在就能改的
+    const arms=[...new Set([my0.arm,...allowedArms(D,names).arms])].slice(0,3);
+    const cands=[];
+    for(const a of arms){const k=planSkills(my0,a,true),f=planSkills(my0,a,false);
+      if(k)cands.push(mk({arm:a,sk:k,auto:true,tag:'keep'}));if(f)cands.push(mk({arm:a,sk:f,auto:true,tag:'ai'}))}
+    const seen=new Set(),uniq=cands.filter(x=>{const k=JSON.stringify([x.c.arm,x.my.gens.map(g=>[g.s,g.pts,g.bg])]);if(seen.has(k))return false;seen.add(k);return true});
+    for(let i=0;i<uniq.length;i++){say(`比較現在就能改的方案 ${i+1}/${uniq.length}…`);uniq[i].r=await planEval(uniq[i].my,T,PLAN_N)}
+    let best=uniq.reduce((a,b)=>planBetter(b.r,a.r)?b:a);
+    await planMore(best,T,PLAN_NF);
+    if(!planBetter(best.r,cur.r))best=cur;
+    // ② 還不夠穩：從滿配往目前數值降，找最低需求
+    let need=null,full=null;
+    if(best.r.w<PLAN_TH){
+      const base={...best.c,sk:best.my.gens.map(g=>g.s.slice()),auto:true};
+      const top={...base,lv:Math.max(50,curLv),t:T.opp?undefined:Math.max(10000,...curT),slv:MAX_SKILL_LV,study:5};
+      say('模擬滿配…');full=mk(top);full.r=await planEval(full.my,T,PLAN_N);
+      if(full.r.w>=PLAN_TH){
+        let c={...top};
+        const dims=[['lv',v=>[50,45,40,35,30,25,20,15,10].filter(x=>x<=top.lv&&x>=curLv).concat(curLv)],['study',()=>[5,4,3,2,1,0].filter(x=>x>=curSt)],['slv',()=>Array.from({length:MAX_SKILL_LV},(_,i)=>MAX_SKILL_LV-i).filter(x=>x>=curSl)]];
+        if(!T.opp)dims.push(['t',()=>Array.from({length:10},(_,i)=>10000-i*1000).filter(x=>x>=Math.min(...curT))]);
+        let pass=full;
+        for(const[k,vals]of dims){for(const v of [...new Set(vals())].sort((a,b)=>b-a)){if(v===c[k])continue;say(`找最低需求：${{lv:'等級',study:'軍學修習',slv:'戰法等級',t:'兵力'}[k]} ${k==='t'?fmt(v):'Lv'+v}…`);
+            const x=mk({...c,[k]:v});x.r=await planEval(x.my,T,PLAN_N);if(x.r.w>=PLAN_TH){c=x.c;pass=x}else break}}
+        await planMore(pass,T,PLAN_NF);need=pass;
+      }
+    }
+    renderPlan({T,cur,best,need,full,curLv,curT,curSl,curSt});
+    say('');
+  }catch(e){console.error(e);box.replaceChildren(el('p',{class:'note warn'},`推估失敗：${e.message}`));say('')}
+  finally{btn.disabled=false}
+}
+function renderPlan({T,cur,best,need,full,curLv,curT,curSl,curSt}){
+  const box=$('aiPlan'),my0=cur.my,fin=need||best,fm=fin.my;
+  const rate=r=>`勝 ${pc(r.w)}・平 ${pc(r.d)}・敗 ${pc(r.l)}，平均戰損 ${fmt(r.loss)}`;
+  const todo=[];
+  const lvN=Math.min(...fm.gens.map(lvOf));if(lvN>curLv)todo.push(`等級升到 <b>Lv${lvN}</b>（目前 Lv${curLv}）`);
+  if((fm.study??5)>curSt)todo.push(`軍學修習升到 <b>Lv${fm.study}</b>（目前 Lv${curSt}）`);
+  const sl=Math.min(...fm.gens.flatMap(m=>[innateOf(m.n),...m.s].filter(Boolean).map(x=>lvlOf(m,x))));if(sl>curSl)todo.push(`戰法升到 <b>Lv${sl}</b>（目前最低 Lv${curSl}）`);
+  if(fm.gens.some((g,i)=>g.t>curT[i]))todo.push(`兵力補到每人 <b>${fmt(fm.gens[0].t)}</b>（目前 ${curT.map(fmt).join('／')}）`);
+  if(fm.arm!==my0.arm)todo.push(`兵種改 <b>${armNm(fm.arm)}</b>（目前 ${armNm(my0.arm)}；${allowedArms(D,fm.gens.map(g=>g.n)).why||'隊伍特性允許'}）`);
+  const ptsTxt=g=>Object.entries(g.pts||{}).filter(([,v])=>v).map(([k,v])=>`${k}+${v}`).join('、')||'未配';
+  const rows=fm.gens.map((g,i)=>{const o=my0.gens[i],inn=innateOf(g.n),r=ROSTER.get(g.n)?.r;
+    const skCh=g.s.some((x,j)=>x!==o.s[j]),ptCh=ptsTxt(g)!==ptsTxt(o),bgCh=JSON.stringify(g.bg||null)!==JSON.stringify(o.bg||null);
+    const ch=[skCh?`戰法 ${o.s.map(x=>x||'（空）').join('、')} → <b>${g.s.map(x=>x||'（空）').join('、')}</b>`:'',ptCh?`配點 <b>${ptsTxt(g)}</b>`:'',bgCh&&g.bg?`兵學 <b>${bgSummary(g.bg,r,g.n)}</b>`:''].filter(Boolean);
+    if(ch.length)todo.push(`${g.n}：${ch.join('；')}`);
+    return el('div',{class:'ac'},el('b',{class:'nm'},`${i===0?'★ ':''}${g.n}`),el('span',{class:'note'},`　Lv${lvOf(g)}・${fmt(g.t)} 兵`),
+      el('dl',{},el('dt',{},'戰法'),el('dd',{},[inn,...g.s].filter(Boolean).map(x=>`${x} Lv${lvlOf(g,x)}`).join('、')),
+        el('dt',{},'配點'),el('dd',{},`${ptsTxt(g)}（共 ${ptsPool(g)} 點）`),
+        el('dt',{},'兵學'),el('dd',{},lvOf(g)<20?'Lv20 才開':g.bg?(bgSummary(g.bg,r,g.n)||'未選'):'沒有兵學樹')))});
+  const ok=fin.r.w>=PLAN_TH,same=fin===cur;
+  const verdict=same?(cur.r.w>=PLAN_TH?'目前配置已經是模擬裡最好的，不用改。':'在你目前的等級、兵力、戰法等級下，換戰法／配點／兵學／兵種都沒有比較好。')
+    :need?`要穩定打贏（勝率 ≥ ${pc(PLAN_TH)}），最低需求如下。`
+    :ok&&cur.r.w>=PLAN_TH?`已經打得贏；照下面改，平均戰損約 ${fmt(cur.r.loss)} → ${fmt(fin.r.loss)}。`:ok?'不用升級，照下面改就能穩定打贏。':full&&full.r.w<PLAN_TH?`這隊即使滿配（Lv50・${T.opp?'':'每人 1 萬・'}戰法 Lv10・軍學 Lv5）勝率也只有 ${pc(full.r.w)}，建議到②推薦／③組隊換人，或先打低一級。下面是不升級時最好的改法。`:'照下面改會比較好。';
+  const ap=el('button',{class:'sbtn',type:'button',style:'width:auto'},`套用到組隊頁第 ${S.ti+1} 隊`);
+  ap.onclick=()=>{const t=planClone(fm);S.teams[S.ti]=t;S.my=t;normTeam(t);S.gt=null;save();renderAll();$('aiPlanProg').textContent='已套用，按「重測」看新的戰報。'};
+  box.replaceChildren(
+    el('h3',{},`AI 推薦：第 ${S.ti+1} 隊 ${my0.gens.map(g=>g.n).join('、')} → ${T.label}`),
+    el('div',{class:'ac'},
+      el('div',{},el('b',{},'目前　'),rate(cur.r)),
+      same?null:el('div',{},el('b',{style:'color:var(--gold)'},'推薦後　'),rate(fin.r)),
+      el('p',{style:'margin:6px 0 2px'},verdict),
+      todo.length&&!same?(()=>{const u=el('ul',{style:'margin:4px 0 0;padding-left:1.2em'});todo.forEach(t=>{const li=el('li',{});li.innerHTML=t;u.append(li)});return u})():null),
+    same?null:el('details',{class:'help'},el('summary',{},'看三人完整配置'),el('div',{class:'advice',style:'margin-top:8px'},...rows)),
+    same?null:el('div',{class:'row',style:'align-items:center;gap:8px'},ap,el('span',{class:'note'},'套用會改組隊頁這一隊的等級、兵力、戰法、戰法等級、配點、兵學、兵種、軍學修習；武將、紅度、裝備不動。')),
+    el('p',{class:'note',style:'font-size:.74rem'},`推估方式：全部用引擎模擬（每個方案同一組亂數 ${PLAN_N}～${PLAN_NF} 場），勝率差不到 5% 時選平均戰損低的。戰法從「沿用你的」和「組隊推薦」兩種裡比（推薦不扣別隊庫存，套用後若超出庫存上方會標紅）；配點、兵學照組隊頁建議；兵種只在隊伍特性允許的兵種內選。最低需求是從滿配往你目前的數值降，依序壓 等級→軍學修習→戰法等級→兵力。${T.opp?'對手隊兵力跟④一樣用我方平均，所以兵力不另推。':''}`));
+}
+$('aiPlanBtn').onclick=aiPlan;
 // one march: fight the land's garrison teams in order until one isn't beaten
 function attackOpp(){   // ⑤ 對戰隊伍：我方這隊打④設定的對手隊（一場，不連戰）
   if(!ready(S.my)){$('loss').textContent='我方要選滿 3 位不同、有屬性資料的武將（組隊頁）。';return}
