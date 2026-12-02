@@ -202,7 +202,7 @@ td.nm img{width:26px;height:34px;object-fit:cover;object-position:top;border-rad
   <header class="top">
     <div>
       <h1>真戰登用模擬器</h1>
-      <p>劍心永繼（活動限定）／名將登用 · 單抽／五抽 · 30 抽保底 · 官方機率公告</p>
+      <p>名將登用 · 單抽／五抽 · 30 抽保底 · 官方機率公告</p>
     </div>
     <nav class="site" aria-label="頁面"><a href="./">登用模擬</a><a href="generals.html">武將資料庫</a><a href="land.html">組隊分析</a><a href="slg.html?m=camp">Q版戰棋</a></nav>
     <div class="res" aria-live="polite">
@@ -269,7 +269,7 @@ td.nm img{width:26px;height:34px;object-fit:cover;object-position:top;border-rad
         <label class="ck" for="opening"><input id="opening" type="checkbox"> 播放登用開場動畫</label>
         <label class="ck" for="skipAnim"><input id="skipAnim" type="checkbox"> 快速模式（不播動畫）</label>
       </div>
-      <p class="note">預設值取自官方〈機率公告〉（2025-08-29）的 S1賽季初始大卡池：5★ 5.60%、4★ 36.00%、3★ 58.40%，同星級內依公告的個別武將機率抽選，公告沒有的武將以同星級基準（5★ 0.16%、4★ 0.90%、3★ 3.44%）計算。<b>名將登用</b>放入資料庫裡所有非限定武將，之後新增的武將會自動加入。<b>劍心永繼</b>只放遊戲「武將一覽」列出的 37 名，沒有公告數字，限定武將的機率為<b>推估</b>值。</p>
+      <p class="note">預設值取自官方〈機率公告〉（2025-08-29）的 S1賽季初始大卡池：5★ 5.60%、4★ 36.00%、3★ 58.40%，同星級內依公告的個別武將機率抽選，公告沒有的武將以同星級基準（5★ 0.16%、4★ 0.90%、3★ 3.44%）計算。<b>名將登用</b>放入資料庫裡所有非限定武將，之後新增的武將會自動加入。</p>
       <details class="rates" id="rates"><summary>目前卡池的個別武將機率</summary><div id="rateList"></div></details>
     </section>
   </div>
@@ -303,7 +303,7 @@ const QUOTES=['吾乃{n}，願為主公效犬馬之勞。','天下大勢，盡�
 
 // ---------- state ----------
 const KEY='shinsen-gacha-v2';
-const DEF={cfg:{p5:5.6,p4:36,pity:30,coreP:5,corePity:6,g5:true,skipAnim:false,opening:true,limMei:false},log:[],own:{},bn:'ken',pb:{ken:0,mei:0},fb:{ken:0,mei:0},coin:0,cg:{ken:0,mei:0}};
+const DEF={cfg:{p5:5.6,p4:36,pity:30,coreP:5,corePity:6,g5:true,skipAnim:false,opening:true,limMei:false},log:[],own:{},bn:'mei',pb:{ken:0,mei:0},fb:{ken:0,mei:0},coin:0,cg:{ken:0,mei:0}};
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
 if(!S||!S.cfg||!S.pb)S=structuredClone(DEF);
@@ -312,24 +312,17 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 // ---------- banners ----------
 const BASE={5:0.16,4:0.9,3:3.44};
-// 劍心永繼（紅葉季一週年活動限定，Joe 2026-10-31 的「武將一覽」截圖）：只放這 37 名
-const KEN=['柳生宗嚴','上泉信綱','荒木村重','佐久間信盛','福島正則','板垣信方','山本勘助','甘粕景持','太田資正','真柄直隆','森可成','小島彌太郎','十河一存','可兒才藏',
-  '鈴木重朝','坂井政尚','栗山善助','小山田信茂','新發田重家','福原貞俊','磯野員昌','山內一豐','武田義信','脇坂安治',
-  '長野業盛','不破光治','河尻秀隆','林秀貞','小早川秀秋','內藤信成','金森長近','本莊實乃','色部長實','色部勝長','口羽通良','杉浦玄任','遠藤基信'];
-const KEN_UP=['柳生宗嚴','上泉信綱'];
+// 劍心永繼（紅葉季一週年活動限定）已結束，Joe 2026-12-02 要求拿掉，只留名將登用
 const isCore=g=>g.r===5&&(!!g.lim||(g.m||0)>=1400);
 const BANNERS={
-  ken:{tab:'劍心永繼',title:'劍心<span>永繼</span>',sub:'活動限定 <b>名將限時登場</b>',copy:'柳生宗嚴、上泉信綱為<b>活動限定</b>武將',
-      art:'img/bn_ken.webp',heroes:KEN_UP,tag:'新登場',note:'活動限定武將僅能於限時期間取得；限定武將機率為推估值',
-      pool:KEN.map(n=>POOL.find(g=>g.n===n)).filter(Boolean),weight:g=>g.s1??BASE[g.r],isUp:g=>KEN_UP.includes(g.n)},
   // 名將登用：所有非限定武將（data.json 新增的武將會自動加入）
   mei:{tab:'名將登用',title:'名將<span>登用</span>',sub:'常駐卡池 <b>全武將登場</b>',copy:'5星武將登用機率 <b>5.60%</b>',
       art:'img/bn_mei.webp',heroes:['德川家康','織田信長','豐臣秀吉'],tag:'名將',note:'公告機率依官方〈機率公告〉2025-08-29，未公告的武將以同星級基準計算',
       get pool(){return POOL.filter(g=>S.cfg.limMei||!g.lim)},weight:g=>g.s1??BASE[g.r],isUp:()=>false}
 };
-const LEGACY={pk:'PK賽季武將',s1:'S1初始大卡池'};   // 舊版紀錄的卡池名稱
+const LEGACY={pk:'PK賽季武將',s1:'S1初始大卡池',ken:'劍心永繼'};   // 舊版紀錄的卡池名稱
 const bnTab=k=>BANNERS[k]?.tab||LEGACY[k]||k;
-if(!BANNERS[S.bn])S.bn='ken';
+if(!BANNERS[S.bn])S.bn='mei';
 const B=()=>BANNERS[S.bn];
 $('#tabs').innerHTML=Object.entries(BANNERS).map(([k,b])=>`<button class="tab" role="tab" type="button" data-bn="${k}">${b.tab}</button>`).join('');
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{S.bn=t.dataset.bn;save();renderBanner();refresh()});
