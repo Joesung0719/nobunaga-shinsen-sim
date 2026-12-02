@@ -785,17 +785,18 @@ function repLines(w,log){   // → [{round, lines:[html], sum}]　句型照遊�
   for(const e of log){
     if(e.type==='round'){close();cur={round:e.round,lines:[]};last=null;ph=false;continue}
     if(e.type==='turn'){if(cur)head0(e.side,e.i,e.spd,e.first);continue}
-    if(!cur&&(e.type==='stat'||e.type==='buff'))cur={round:0,lines:[]};
+    if(!cur&&(e.type==='stat'||e.type==='buff'||e.type==='info'))cur={round:0,lines:[]};
     if(!cur)continue;
     if(e.type==='stat'){const who=nm(e.side,e.i),b0=bc[e.side][e.i][e.k];bc[e.side][e.i][e.k]=e.res;
       push(`<div class="ln ${e.side===0?'me':'en'} fx">${who}${e.k}${e.d>0?'提高':'降低'}了${Math.abs(e.d).toFixed(2)}${b0?`（${(Math.abs(e.d)/b0*100).toFixed(2)}%）`:''}(${e.res.toFixed(2)})<small>　來源：${e.cause}${e.until<99?`・持續至第 ${e.until} 回合`:'・整場'}</small></div>`);continue}
+    if(e.type==='info'){push(`<div class="ln ${e.side===0?'me':'en'} fx">${String(e.text).replace(/[<>&]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;"})[c])}</div>`);continue}
     if(e.type==='buff'){push(`<div class="ln ${e.side===0?'me':'en'} fx">${nm(e.side,e.i)}【${e.label}】${e.v>=0?'+':''}${(+e.v).toFixed(2)}%<small>　來源：${e.src?'['+e.src+'] ':''}${e.cause}${e.until<99?`・持續至第 ${e.until} 回合`:'・整場'}</small></div>`);continue}
     if(e.type==='st'){const who=nm(e.side,e.i),c=e.side===0?'me':'en';
       if(e.off)push(`<div class="ln ${c} fx">${who}的「<span class="st">${e.k}</span>」${e.dot?'持續傷害':''}效果已消失</div>`);
       else if(e.dot)push(`<div class="ln ${c} fx">${who}受到${e.src!=null&&e.srcSide!=null?nm(e.srcSide,e.srcI):''}【${e.k}】的持續傷害效果<small>　至第 ${e.until} 回合</small></div>`);
       else push(`<div class="ln ${c} fx">${who}「<span class="st">${e.k}</span>」效果已施加<small>　${e.note||('持續 '+e.dur+' 次行動')}・來源：${e.cause}</small></div>`);
       continue}
-    if(e.type==='seal'){head(e.side,e.i,e.spd);push(`<div class="ln ${e.side===0?'me':'en'}">${nm(e.side,e.i)}由於「<span class="st">封擊</span>」，無法普通攻擊</div>`);continue}
+    if(e.type==='seal'){head(e.side,e.i,e.spd);push(`<div class="ln ${e.side===0?'me':'en'}">${nm(e.side,e.i)}由於「<span class="st">${e.why||'封擊'}</span>」，無法普通攻擊</div>`);continue}
     if(e.type==='stun'){head(e.side,e.i,e.spd);push(`<div class="ln ${e.side===0?'me':'en'}">${nm(e.side,e.i)}由於「<span class="st">${e.why}</span>」，無法行動</div>`)}
     else if(e.type==='prep'){head(e.side,e.i,e.spd);sk(e,e.skill,'準備');push(`<div class="ln ${e.side===0?'me':'en'}">${nm(e.side,e.i)}開始準備【${e.skill}】</div>`)}
     else if(e.type==='atk'||e.type==='skill'){
