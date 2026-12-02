@@ -75,7 +75,7 @@ for n, src in live.items():
     pv['gens'].setdefault(n, {})['live'] = src
 for sk in live_sk: D['skillText'][sk].pop('pre', None)
 # 官方截圖用字和資料庫不同的戰法名（只影響載入，畫面照官方原字顯示）
-pv['alias'] = {'氣勢衝天': '氣勢沖天', '七十二歎計': '七十二欺計', '鐵炮僧兵': '鐵炮僧兵隊', '孤注一擲': '孫注一擲'}   # 孫注一擲：遊戲內名稱（2026-12-02 截圖）
+pv['alias'] = {'氣勢衝天': '氣勢沖天', '七十二歎計': '七十二欺計', '鐵炮僧兵': '鐵炮僧兵隊', '孤注一擲': '孫注一擲', '武士之鑒': '武士之鑑'}   # 孫注一擲：遊戲內名稱（2026-12-02 截圖）
 D['preview'] = pv
 json.dump(D, open(P, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('live:', ', '.join(live) or '-')
