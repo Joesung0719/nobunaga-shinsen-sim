@@ -11,7 +11,7 @@
 //  · 戰鬥很耗時，主執行緒把工作切給多個 Worker 平行跑（slg/aiworker.js），每隊固定給同一個 Worker，建好的隊伍可快取。
 import {battle,statsAt,fullRedStats,traitBattle,innateOf,MAX_SKILL_LV} from './engine.js?v=65';
 import {adviseBingaku} from './advisor.js?v=5';
-import {compile as bgCompile} from './bingaku.js?v=10';
+import {compile as bgCompile} from './bingaku.js?v=11';
 
 import {ARMS,armTraits,chooseArm,FAC_FULL} from './rules.js?v=2';
 export const AI_ARMS=ARMS;

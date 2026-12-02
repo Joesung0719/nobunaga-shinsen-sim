@@ -318,6 +318,10 @@ out['teach'] = {n: g['teach'] for n, g in det['generals'].items() if g.get('teac
 for n, g in det['generals'].items():   # 4★/3★ have no stat screen, so their innate skill comes from detail.json
     if g.get('inn'): out['innate'][n] = g['inn']
 out['skillText'] = det['skills']
+# 大將技欄只寫了發動機率（卡面其實沒有大將技）→ 不算大將技（2026-11-24 清過 7 筆，但當時只改 land.json，重建後又跑回來）
+import re
+for t in det['skills'].values():
+    if re.fullmatch(r'（發動機率[^）]*）', t.get('boss', '')): del t['boss']
 # ---- 4★ and lower stats (tools/stats20.txt): the game only shows them at their current level, so Lv1 = v - g*(level-1);
 #      innate skill and traits come from detail.json ----
 for line in open(f'{repo}/tools/stats20.txt', encoding='utf-8'):
@@ -338,6 +342,7 @@ S3 = {'真田昌幸', '柿崎景家', '立花誾千代', '阿松', '鈴木佐大
 LIM = {n for n, c in cards.items() if c.get('lim')}   # 限定 cards (data.json "lim"): 劍心永繼 etc., not in 名將登用
 NPC = {'穴山信君', '織田信清', '宍戶隆家', '大野治房', '木村重成', '稻葉重通'}   # 守軍專屬、抽不到（Joe 2026-11-30）：不給季度，不進抽卡池
 for n, x in stats.items():
+    if 'r' not in x and n not in cards and n in EXTRA_R: x['r'] = EXTRA_R[n]   # 不在 data.json 的金將（S2/S3 商店）稀有度
     if n in NPC: x['npc'] = 1; continue
     x['season'] = ('限定' if n in LIM else 'PK' if n in PK else 'S1') if n in cards or x.get('r', 5) < 4 else ('S3' if n in S3 else 'S2')   # 3★ and lower outside data.json (2★/1★, 真田大助) are base-game, not S2/S3 shop cards
 # ---- skill category (指揮/主動/突擊/被動/兵種/內政): from skill text, else the innate kind on the general's stat screen ----
@@ -349,3 +354,5 @@ kind.update({'岡山口奮迅': '指揮', '五龍城忠弓': '指揮', '梅雪�
 out['kind'] = kind
 json.dump(out, open(f'{repo}/land.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('stats', len(stats), 'art', len(art), 'skillText', len(det['skills']))
+# 新賽季武將（預告＋已上線確認）不在上面的來源檔裡，重建後一定要再併回去，否則會整批消失（PR #155 就發生過）
+import subprocess; subprocess.run([sys.executable, f'{repo}/tools/add_preview.py', repo], check=True)
