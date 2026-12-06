@@ -571,7 +571,7 @@ export function battle(A,B,R=Math.random){
     matsu:({t,g,o})=>{t.gens[0].tm.push({k:'rateActNI',v:o.v,until:99,src:g})},
     baba:({g,o})=>{g.baba={p:o.p,rate:o.rate}},
     atkS:({g})=>{g.atkS=1},   // 野之虎：普通攻擊變為謀略傷害
-    nanyo:({t,e,g,o})=>{const v=Math.max(o.v/2,o.v*(1+(g.b.智略-202.7)/251.3));for(const m of[...t.gens,...e.gens])m.tm.push({k:'weakBlade',v,until:3,src:g})},   // 受智略影響：2026-12-07 戰報實測 智略 237.8→34.19%、285.86→39.93%（兩點線性，滿級 30% 約在智略 203）   // 南予智將：前 3 回合敵我全體兵刃傷害降低
+    nanyo:({t,e,g,o})=>{const v=Math.max(o.v/2,o.v*(1+(g.b.智略-202.7)/251.3));for(const m of[...t.gens,...e.gens])m.tm.push({k:'weakBlade',v,until:3,src:g})},   // 受智略影響：2026-12-07 戰報實測 智略 237.8→34.19%、285.86→39.93%（兩點線性，滿級 30% 約在智略 203；另一位玩家智略 288.82 → 45.11%，可能另受紅度／等級影響，見 audit/newgen-reports-20261207.md）   // 南予智將：前 3 回合敵我全體兵刃傷害降低
     mouri:({e,g,o})=>{ixs(g).set=R()<o.pAll?aliveIdx(e):pickN(aliveIdx(e),2,R)},
   };
   // 三矢家訓：三名武將主屬性（最高屬性）都不同 → 各自主屬性 +8
