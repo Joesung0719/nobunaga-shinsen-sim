@@ -310,7 +310,7 @@ const INNFIX={
   // 新賽季預告（以上線為準）
   三階菅笠:s=>{},                                                       // 「累計受到 20% 傷害」已在戰鬥流程實作（只是讓全庫檢查不再標成部分模擬）
   武士之鑑:s=>{s.arm='騎'},                                             // 適用兵種只有騎兵
-  野之虎:s=>{s.fx={open:{t:'atkS'}};s.rushN=true},                     // 普攻變謀略傷害；突擊打敵軍群體 2 人（普攻目標＋另一人）
+  野之虎:s=>{s.fx={open:{t:'atkS'}};s.rushN=true},                     // 普攻變謀略傷害；突擊打敵軍群體 2 人（隨機 2 人，不一定含普攻目標：2026-12-07 戰報實測）
   當機立斷:s=>{s.fx={rush:{t:'tanki'}}},                                // 先解除目標 2 個增益再打；50% 對重新選的敵軍單體再執行 1 次
   雨夜手拍子:s=>{s.fx={cast:{t:'amayo',v:hi(17.5,35),cd:1}}},           // 自身非自帶主動傷害 +35% 持續 2 回合；發動後冷卻 1 回合
   能鷹隱爪:s=>{delete s.dmg;delete s.heal;s.fx={rush:{t:'nouka',dmg:hi(71,142)/100,heal:hi(65,130)/100}}},   // 隨機 2-4 次，每次 50% 謀略傷害／50% 治療我軍單體（兩者機率各半，Joe 2026-11-25 確認）
@@ -571,7 +571,7 @@ export function battle(A,B,R=Math.random){
     matsu:({t,g,o})=>{t.gens[0].tm.push({k:'rateActNI',v:o.v,until:99,src:g})},
     baba:({g,o})=>{g.baba={p:o.p,rate:o.rate}},
     atkS:({g})=>{g.atkS=1},   // 野之虎：普通攻擊變為謀略傷害
-    nanyo:({t,e,g,o})=>{for(const m of[...t.gens,...e.gens])m.tm.push({k:'weakBlade',v:o.v,until:3,src:g})},   // 南予智將：前 3 回合敵我全體兵刃傷害降低
+    nanyo:({t,e,g,o})=>{const v=Math.max(o.v/2,o.v*(1+(g.b.智略-202.7)/251.3));for(const m of[...t.gens,...e.gens])m.tm.push({k:'weakBlade',v,until:3,src:g})},   // 受智略影響：2026-12-07 戰報實測 智略 237.8→34.19%、285.86→39.93%（兩點線性，滿級 30% 約在智略 203；另一位玩家智略 288.82 → 45.11%，可能另受紅度／等級影響，見 audit/newgen-reports-20261207.md）   // 南予智將：前 3 回合敵我全體兵刃傷害降低
     mouri:({e,g,o})=>{ixs(g).set=R()<o.pAll?aliveIdx(e):pickN(aliveIdx(e),2,R)},
   };
   // 三矢家訓：三名武將主屬性（最高屬性）都不同 → 各自主屬性 +8
@@ -799,9 +799,9 @@ export function battle(A,B,R=Math.random){
       else if(c.t==='endo'){const v=c.v;g.b.武勇+=v;g.sb.push({k:'武勇',v,until:round+1});if(i!==0){g.b.統率+=c.v2;g.sb.push({k:'統率',v:c.v2,until:round+1})}tg.push({side:t.side,i,status:`武勇 +${Math.round(v)}`})}
       else if(c.t==='fuusei'){const j=pickN(aliveIdx(e),1,R)[0];if(j!=null){const d=e.gens[j];for(const dt of['兵刃','謀略']){const h=hit(t,ti,i,e,j,c.dmg,dt,sk.kind,!!o?.prepared);if(h)tg.push(h)}
         if(d.troops>0){d.b.速度-=c.spd;d.sb.push({k:'速度',v:-c.spd,until:round+1});tg.push({side:e.side,i:j,status:`速度 -${Math.round(c.spd)}`})}}}   // 風聲鶴唳
-      else if(c.t==='bushi')for(const j of aliveIdx(e)){const d=e.gens[j];   // 武士之鑑：已潰走 → 兵刃傷害；再施加（刷新）潰走
+      else if(c.t==='bushi')for(const j of aliveIdx(e)){const d=e.gens[j];   // 武士之鑑：已潰走 → 只造成兵刃傷害（不刷新潰走）；否則施加潰走（2026-12-07 戰報實測：第二次發動只見傷害、沒有「潰走已施加／更新」）
         if(d.dots.some(x=>x.kd==='潰走'&&x.until>=round)){const h=hit(t,ti,i,e,j,c.dmg,'兵刃',sk.kind,!!o?.prepared);if(h)tg.push(h)}
-        if(d.troops>0){addDot(t,ti,i,d,sk.name,c.dot,'兵刃',c.dur,'潰走');tg.push({side:e.side,i:j,status:'潰走'})}}
+        else if(d.troops>0){addDot(t,ti,i,d,sk.name,c.dot,'兵刃',c.dur,'潰走');tg.push({side:e.side,i:j,status:'潰走'})}}
       else if(c.t==='amayo'){timed(g,'dmgActNI',c.v,2);g.amayo={until:round+1,heal:c.heal||0};tg.push({side:t.side,i,status:`非自帶主動戰法傷害 +${Math.round(c.v)}%`})}   // 雨夜手拍子
       else if(c.t==='taunt2'){for(const j of aliveIdx(e))e.gens[j].tn={until:round+1,to:i};
         const dv=g.b.統率*c.pct/100;g.b.統率+=dv;g.sb.push({k:'統率',v:dv,until:round+1});tg.push({side:t.side,i,status:'挑釁敵軍全體'})}
@@ -1141,10 +1141,11 @@ export function battle(A,B,R=Math.random){
         if(h&&e.gens[j].troops>0)for(const sk of g.skills)if(sk.kind==='突擊'&&sk.modeled!=='none'&&R()<sk.rate+M(g,'rushRate')/100+(g.hitBy?.round!==round?((sk===g.skills[0]?g.tc.gong:g.tc.meng)||0)/100:0)){
           // 突擊 hits the same target as the normal attack
           const rx=sk.fx?.rush,xt=[],dR=sk.dmg+skUp(g,sk),wasNS=e.gens[j].fx.無策>0;   // 雷刃（雷切專屬，立花道雪攜帶）：雷鳴傷害率提升
-          if(rx?.t==='tanki')xt.push(...strip(e,j,2));   // 當機立斷：先解除 2 個增益
-          const k2=sk.dmg?hit(t,ti,i,e,j,dR,sk.dtype,'突擊'):{side:e.side,i:j};
-          if(sk.rushN&&sk.n[1]>1)for(const q of pickN(aliveIdx(e).filter(x=>x!==j),sk.n[1]-1,R)){const hq=hit(t,ti,i,e,q,dR,sk.dtype,'突擊');if(hq)xt.push(hq)}   // 群體突擊：普攻目標＋另選
-          if(rx?.t==='tanki'&&R()<.5){const q=pickN(aliveIdx(e),1,R)[0];if(q!=null){xt.push(...strip(e,q,2));const hq=hit(t,ti,i,e,q,sk.dmg,sk.dtype,'突擊');if(hq)xt.push(hq)}}
+          const rn=rx?.t==='tanki'?pickN(aliveIdx(e),1,R):sk.rushN&&sk.n[1]>1?pickN(aliveIdx(e),sk.n[1],R):null;   // 當機立斷「選擇敵軍單體」：隨機選，不一定是普攻目標（2026-12-07 戰報：普攻寧寧，當機立斷打黑田官兵衛＋額外豐臣秀吉）；野之虎群體 2 人同樣隨機（普攻毛利元就，野之虎打伊達政宗＋島津義久）
+          if(rx?.t==='tanki')for(const q of rn)xt.push(...strip(e,q,2));   // 當機立斷：先解除 2 個增益
+          const k2=rn?{side:e.side,i:j}:sk.dmg?hit(t,ti,i,e,j,dR,sk.dtype,'突擊'):{side:e.side,i:j};
+          if(rn)for(const q of rn){const hq=hit(t,ti,i,e,q,dR,sk.dtype,'突擊');if(hq)xt.push(hq)}
+          if(rx?.t==='tanki'&&R()<.5){const q=pickN(aliveIdx(e).filter(x=>x!==rn[0]),1,R)[0]??rn[0];if(q!=null){xt.push(...strip(e,q,2));const hq=hit(t,ti,i,e,q,sk.dmg,sk.dtype,'突擊');if(hq)xt.push(hq)}}
           else if(rx?.t==='nouka'){const n=2+Math.floor(R()*3);for(let q=0;q<n;q++){if(R()<.5){const al=aliveIdx(e);if(!al.length)break;const hq=hit(t,ti,i,e,al[Math.floor(R()*al.length)],rx.dmg,'謀略','突擊');if(hq)xt.push(hq)}else{const hq=healTo(t,lowest(t),g,rx.heal);if(hq)xt.push(hq)}}}   // 能鷹隱爪
           else if(rx?.t==='kochu')for(const q of aliveIdx(t)){if(q===i)continue;const m=t.gens[q];   // 孫注一擲（官方預告寫孤注一擲）：友軍（不含自己）
             if(m.cb===round){const hq=healTo(t,q,g,rx.heal,'統率');if(hq)xt.push(hq)}
@@ -1158,7 +1159,7 @@ export function battle(A,B,R=Math.random){
           else if(rx?.t==='combo')g.cb=round+1   // 荒切
           let stx=null;if(sk.status&&k2&&R()<sk.status.p){const ap=sk.status.k.filter(k=>!resist(e,j,k));for(const k of ap)setFx(e,j,k,sk.status.dur,[ti,i]);stx={side:e.side,i:j,status:ap.length?ap.join('、'):'抵抗了「'+sk.status.k.join('、')+'」'}}
           if(sk.name==='越後二天'&&sk.heal&&wasNS&&k2){const hq=healTo(t,i,g,sk.heal,'武勇');if(hq){xt.push(hq);const p=GP(g,'長驅',2,8);if(p!=null&&R()<.4+.35*g.gc.長驅){timed(g,'taken',p,1+Math.round(g.gc.長驅));xt.push({side:t.side,i,status:`長驅：受傷 -${Math.round(p*10)/10}%`})}}}   // 越後二天：目標已無策 → 恢復自身兵力；長驅（黑穗槍，柿崎景家）
-          ev({type:'skill',side:t.side,i,skill:sk.name,kind:'突擊',guess:sk.modeled==='guess',tg:[...(k2&&sk.dmg?[k2]:[]),...xt,...(stx?[stx]:[])]});
+          ev({type:'skill',side:t.side,i,skill:sk.name,kind:'突擊',guess:sk.modeled==='guess',tg:[...(k2&&sk.dmg&&!rn?[k2]:[]),...xt,...(stx?[stx]:[])]});
           if(g.bx.rushGuard)timed(g,'guard',g.bx.rushGuard,1);   // 膽力
           if(stx)onControl(t,ti,i,e,j)
           if(e.gens[j].troops<=0)break;
