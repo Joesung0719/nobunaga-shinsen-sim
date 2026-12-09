@@ -267,7 +267,7 @@ export const BOSSFX={
   彈嵐雨霰:s=>{s.dmg*=1.1},                                         // 3 次傷害機率 50%→75%（2.5→2.75 次）
   冷徹無情:s=>{s.dmg*=1.05},                                        // 發動率加成持續增至 4 回合
   末世道者:s=>{s.fx.open.v*=1.1},                                   // 武勇降低縮短為 4 回合
-  信義貫徹:s=>{s.dmg*=1.05},                                        // 額外一名友軍獲得離反
+  信義貫徹:s=>{if(s.fx?.cast)s.fx.cast.ally=1},                     // 額外使一名友軍獲得離反（同數值、同回合，2026-12-09 戰報：大祝鶴吃到 15%）
   掃疑平亂:s=>{s.fx.cast.p=Math.min(1,s.fx.cast.p*1.1)},            // 優先選武勇較高的友軍
   一心一德:s=>{if(s.heal)s.heal*=1.1},                              // 治療時目標武勇智略 +6
   綱紀肅清:s=>{s.dmg*=1.1},                                         // 已威壓 50% 再疲弊
@@ -287,6 +287,8 @@ const BOSSC=new WeakMap();
 export const bossSkill=sk=>{if(!sk||!BOSSFX[sk.name]||sk.bossOn)return sk;let c=BOSSC.get(sk);if(!c){c=cp(sk);BOSSFX[sk.name](c);c.bossOn=true;BOSSC.set(sk,c)}return c};
 // 說明文字解析不到、但數值寫得很清楚的固有戰法補丁（大將與非大將都適用）
 const INNFIX={
+  鬼玄番:s=>{s.fx={...(s.fx||{}),cast:{t:'shingi',v:hi(9,18),dur:2,cost:hi(20,30)}};delete s.partial},   // 以「下次受到傷害提高」為代價（換算成 1 回合受傷提高）先獲得離反 2 回合再打；戰報 21a1c8096c7d 吸血 = 傷害 18%
+  信義貫徹:s=>{s.fx={...(s.fx||{}),cast:{t:'shingi',v:hi(7.5,15),dur:1}};delete s.partial},   // 發動時先獲得離反（持續 1 回合）再造成傷害：戰報 2 場自身吸血 = 傷害 15%，同回合普攻也吸
   千成瓢簞:s=>{if(s.regen)s.regen.pAll=hi(17.5,35)/100},             // 有 17.5→35% 機率治療我軍全體
   地黃八幡:s=>{s.status={p:hi(18,36)/100,k:['封擊','無策'],dur:1}},  // 封擊、無策 18→36%
   // 2026-11-24（④）：原本「只模擬一部分」的戰法，把沒模擬的條件補上，partial 拿掉
@@ -600,10 +602,17 @@ export function battle(A,B,R=Math.random){
   // 協同：隨機友軍單體造成的傷害提高
   for(const t of T)t.gens.forEach((g,i)=>{if(g.bx.ally){const j=Math.floor(R()*t.gens.length);t.gens[j].tm.push({k:'dmg',v:g.bx.ally,until:99})}});
   const M=(g,k)=>(g.bx[k]||0)+g.tm.reduce((a,x)=>a+(x.k===k&&x.until>=round&&!(x.from&&round<x.from)&&!(x.src&&x.src.troops<=0)?x.v:0),0);   // 官方：持有者陣亡後，其指揮戰法效果失效
-  const timed=(g,k,v,n)=>g.tm.push({k,v,until:round+n-1});   // 持續 n 回合（含本回合）
+  const timed=(g,k,v,n)=>g.tm.push({k,v,until:round+n-1});
+  // 戰法給的限時離反：不同戰法可疊加（官方狀態規則），和 lfv（被動／常駐來源）分開記，避免互相蓋掉
+  // 「持續 N 回合」：施放回合起算 N 回合，到第 N+1 回合施放者自己行動時才消失（戰報：信義貫徹給大祝鶴的離反，下一回合淺井行動前仍吸 15%）；
+  // 同一戰法的離反仍在時再次獲得不刷新（戰報：鬼玄番第 2、3 回合連發，第 4 回合普攻已不吸血）
+  const lfOn=x=>round<x.until||(round===x.until&&x.src?.actR!==round);
+  const LF=m=>{let v=m.lfv||0;if(m.lfT)for(const k in m.lfT)if(lfOn(m.lfT[k]))v+=m.lfT[k].v;return v};
+  const addLF=(m,name,v,n,src)=>{const L=m.lfT||(m.lfT={}),o=L[name];if(o&&lfOn(o))return false;L[name]={v,until:round+n,src};return true};
+  const keepLF=(m,name,v)=>{(m.lfT||(m.lfT={}))[name]={v,until:1e9}};   // 常駐、可累加的離反（古今獨步、紅爐點雪、破釜沉舟）   // 持續 n 回合（含本回合）
   const GP=(g,k,lo,hi)=>g.gc&&g.gc[k]!==undefined?lo+(hi-lo)*g.gc[k]:null;   // 裝備條件特技：擲值 0~1 → 說明的範圍
   // 功能性增益狀態（壓迫、激昂用）：連擊、鐵壁、離反、攻心、規避、先攻、免疫
-  const hasBuff=m=>m.cb>=round||m.sh>0||(m.lfv||0)>0||(m.lj||0)>0||M(m,'evade')>0||m.first>=round||m.imm===round||m.dong>=round;
+  const hasBuff=m=>m.cb>=round||m.sh>0||LF(m)>0||(m.lj||0)>0||M(m,'evade')>0||m.first>=round||m.imm===round||m.dong>=round;
   const mainOf=m=>['武勇','智略','統率'].reduce((a,k)=>m.b[k]>m.b[a]?k:a,'武勇');
   // 惡毒：首次施加持續性減益狀態時，40~80% 機率降低目標主屬性 5~15，持續 4~6 回合
   const onDebuff=(g,gs,gi,d,side,j)=>{firstBad(d,'不屈');const p=GP(g,'惡毒',5,15);if(p==null||g.bs.akudoku)return;g.bs.akudoku=1;if(R()<.4+.4*g.gc.惡毒&&d.troops>0){const k=mainOf(d),v=Math.round(p*10)/10;d.b[k]-=v;d.sb.push({k,v:-v,until:round+3+Math.round(2*g.gc.惡毒)});aux('惡毒',gs,gi,{side,i:j,status:`${k} -${v}`})}};
@@ -700,13 +709,13 @@ export function battle(A,B,R=Math.random){
     if(g.tc.muke&&R()<.6)timed(d,'expose',7,1);   // 無形之位：目標受到傷害 +7%
     if(g.tc.hoen&&dtype==='謀略'&&round>=3&&g.hoR!==round){g.hoR=round;if(R()<.5&&(src.hoN||0)<2){src.hoN=(src.hoN||0)+1;for(const m of src.gens)if(m.troops>0)m.b.智略+=5}}   // 方圓之器
     if(d.tc.rokou&&kind==='主動'&&!d.rokouD){d.rokouD=1;g.b.智略-=15}   // 老功古實
-    if(d.tc.kouro){const n=d.bs.kouro||0;if(n<3&&d.dmgIn>=(n+1)*.1*d.max){d.bs.kouro=n+1;d.lfv=(d.lfv||0)+3}}   // 紅爐點雪：離反
+    if(d.tc.kouro){const n=d.bs.kouro||0;if(n<3&&d.dmgIn>=(n+1)*.1*d.max){d.bs.kouro=n+1;keepLF(d,'紅爐點雪',3*(n+1))}}   // 紅爐點雪：離反
     if(g.tc.hime&&dtype==='兵刃'){g.bs.hime=(g.bs.hime||0)+1;if(g.bs.hime%6===0&&(g.bs.himeU||0)<2){g.bs.himeU=(g.bs.himeU||0)+1;const hh=healTo(src,lowest(src),g,.98);if(hh)aux('姬城督',src.side,s,hh)}}   // 姬城督
     if(g.tc.bando&&dtype==='兵刃'&&d.b.統率<d.st.統率&&R()<.55&&(g.bs.bando||0)<3){g.bs.bando=(g.bs.bando||0)+1;g.b.武勇+=8;g.sb.push({k:'武勇',v:8,until:round+1})}   // 坂東太郎
     if(g.wen){const k=dtype==='謀略'?0:1;if(g.wc[k]<g.wen.max){g.wc[k]++;g.b[k?'智略':'武勇']+=g.wen.v;(g.cz=g.cz||{})[k?'智略':'武勇']=`文武雙全（第${g.wc[k]}次）`}}   // 文武雙全
     // 離間之計：離反／攻心，依造成的傷害恢復自身兵力
     if(g.lj&&g.troops>0){const h=Math.min(g.max-g.troops,Math.round(v*g.lj*1.25/100*(1+M(g,'healIn')/100)));if(h>0){g.troops+=h;aux('離間之計（離反）',src.side,s,{side:src.side,i:s,heal:h,left:g.troops})}}
-    if(g.lfv&&g.troops>0){const h=Math.min(g.max-g.troops,Math.round(v*g.lfv/100*(1+M(g,'healIn')/100)));if(h>0){g.troops+=h;aux('離反',src.side,s,{side:src.side,i:s,heal:h,left:g.troops})}}   // 離反：依造成的傷害恢復自身兵力
+    const lfAll=LF(g);if(lfAll&&g.troops>0){const h=Math.min(g.max-g.troops,Math.round(v*lfAll/100*(1+M(g,'healIn')/100)));if(h>0){g.troops+=h;aux('離反',src.side,s,{side:src.side,i:s,heal:h,left:g.troops})}}   // 離反：依造成的傷害恢復自身兵力
     if(d.baba&&d.troops>0&&R()<d.baba.p){const hv=Math.round(Math.min(d.max-d.troops,healAmt(d,d.baba.rate)));if(hv>0){d.troops+=hv;aux('鬼美濃',dst.side,dt,{side:dst.side,i:dt,heal:hv,left:d.troops})}}   // 鬼美濃：受傷時機率恢復自身兵力
     {const a=dst.ak;   // 兵種技：受到傷害時（三河弓兵隊 回生、大太刀力士隊 反擊、三河武士 累計受普攻）
       if(a&&v>0&&src!==dst&&kind!=='dot'){
@@ -749,6 +758,10 @@ export function battle(A,B,R=Math.random){
   function useSkill(t,ti,i,sk,o){
     const g=t.gens[i],e=T[1-ti],tg=[],ctl=[],allyTg=[];const curSk0=g.curSk;g.curSk=sk;
     let tmpDmg=null;if(sk.kind==='主動'&&sk===g.skills[0]){const o=g.skills.find(x=>x.fx?.open?.t==='shutsu')?.fx.open;if(o){tmpDmg={k:'dmg',v:o.dmg,until:99};g.tm.push(tmpDmg)}}   // 出奇制勝：自帶主動傷害提高
+    const preSt=[];{const c0=sk.fx?.cast;if(c0?.t==='shingi'){   // 信義貫徹：先獲得離反再打，這次傷害就能吸血；大將技額外給一名友軍
+      if(addLF(g,sk.name,c0.v,c0.dur,g))preSt.push({side:t.side,i,status:`離反 ${+c0.v.toFixed(1)}%`});
+      if(c0.ally){const o=pickN(aliveIdx(t).filter(x=>x!==i),1,R)[0];if(o!=null&&addLF(t.gens[o],sk.name,c0.v,c0.dur,g)){preSt.push({side:t.side,i:o,status:`離反 ${+c0.v.toFixed(1)}%`})}}
+      if(c0.cost){timed(g,'taken',-c0.cost,1);preSt.push({side:t.side,i,status:`受到傷害 +${Math.round(c0.cost)}%`})}}}
     if(sk.dmg){
       let nT=sk.n[0]+Math.floor(R()*(sk.n[1]-sk.n[0]+1));
       if(sk.name==='比翼連理'&&sk===g.skills[0]&&nT<sk.n[1]){const p=GP(g,'安康',5,10);if(p!=null&&R()*50<p)nT++}   // 安康（寧寧）：選中 2 名敵軍的機率 50% → 55~60%
@@ -777,6 +790,7 @@ export function battle(A,B,R=Math.random){
       const j=sk.healSelf?i:lowest(t),h=healTo(t,j,g,sk.heal+(sk.name==='疾風迅雷'&&sk===g.skills[0]?(GP(g,'電閃',5,25)||0)/100*.5:0),sk.healNoStat?'none':undefined);   // 電閃（雷切，立花誾千代）：疾風迅雷治療率 +5~25%（目標已麻痺才治療，約一半）
       if(h){tg.push(h);if(!sk.healSelf&&g.q==='救援心得')timed(t.gens[j],'guard',6,1)}
     }
+    if(preSt.length)tg.push(...preSt);   // 信義貫徹的離反狀態排在傷害之後顯示（tg 前段只放傷害，持續傷害等選目標要用）
     const c=sk.fx?.cast;
     if(c){
       if(c.cd)(g.cdm||(g.cdm={}))[sk.name]=round+c.cd;   // 發動後冷卻 c.cd 回合
@@ -797,7 +811,7 @@ export function battle(A,B,R=Math.random){
         for(const k of Object.keys(m.fx).slice(0,2)){delete m.fx[k];cleaned(t,j,k)}tg.push({side:t.side,i:j,status:`屬性 +${Math.round(c.v)}`})}
       else if(c.t==='rateup'){const o=pickN(aliveIdx(t).filter(x=>x!==i),1,R)[0];if(o!=null){const m=t.gens[o];if(m.tm.filter(x=>x.ru&&x.until>=round).length<c.max){m.tm.push({k:'rateAct',v:c.v,until:round+c.dur-1,ru:1});tg.push({side:t.side,i:o,status:`主動發動率 +${Math.round(c.v)}%`})}}}
       else if(c.t==='inaba'){g.b.統率+=c.v;g.sb.push({k:'統率',v:c.v,until:round+1});const j=[...aliveIdx(e)].sort((a,b)=>e.gens[b].b.武勇-e.gens[a].b.武勇)[0];if(j!=null){e.gens[j].tn={until:round+1,to:i};tg.push({side:e.side,i:j,status:'挑釁'})}tg.push({side:t.side,i,status:`統率 +${c.v}`})}
-      else if(c.t==='nobuyasu'){const low=g.troops<g.max*.5,v=low?c.v2:c.v;g.b.武勇+=v;g.sb.push({k:'武勇',v,until:round+1});g.lfv=low?c.lf2:c.lf;ixs(g).lfEnd=round+1;tg.push({side:t.side,i,status:`武勇 +${Math.round(v)}、離反`})}
+      else if(c.t==='nobuyasu'){const low=g.troops<g.max*.5,v=low?c.v2:c.v;g.b.武勇+=v;g.sb.push({k:'武勇',v,until:round+1});addLF(g,sk.name,low?c.lf2:c.lf,2,g);tg.push({side:t.side,i,status:`武勇 +${Math.round(v)}、離反`})}
       else if(c.t==='datehar'){const ids=[i,...pickN(aliveIdx(t).filter(x=>x!==i),1,R)];for(const j of ids){const m=t.gens[j];m.rwp=c.p;m.rwu=round+1;tg.push({side:t.side,i:j,status:'亂舞'})}
         if(round>=5)for(const T2 of T)for(const m of T2.gens){const v=m.st.速度*.15;m.b.速度+=v;m.sb.push({k:'速度',v,until:round+1})}}
       else if(c.t==='hidemitsu'){const ids=[i,...pickN(aliveIdx(t).filter(x=>x!==i),1,R)];for(const j of ids){t.gens[j].tm.push({k:'critS',v:c.p,until:round+1},{k:'critSDmg',v:c.v,until:round+1});tg.push({side:t.side,i:j,status:'奇謀'})}}
@@ -876,7 +890,7 @@ export function battle(A,B,R=Math.random){
     kijiko:({t,g,o})=>{if(round>4)return;for(const m of t.gens)if(m.troops>0&&R()<o.p)m.cb=round},
     nari:({g})=>{g.cb=round},
     saito:({g,o})=>{if(round>=5&&R()<o.p)g.cb=round},
-    jushu:({t,g,o})=>{const b=t.gens[0];if(round===1)b.tm.push({k:'taken',v:o.v,until:2,src:g});if(round===3)b.lfv=o.lf;if(round===7)b.lfv=0},
+    jushu:({t,g,o})=>{const b=t.gens[0];if(round===1)b.tm.push({k:'taken',v:o.v,until:2,src:g});if(round===3)addLF(b,'尼御台',o.lf,4,g)},
     zuikei:({t,e,g,o})=>{if(round!==4)return;timed(g,'weak',o.w,3);const j=pickN(aliveIdx(e),1,R)[0];if(j!=null)timed(e.gens[j],'weak',o.w,3)},
     kozan:({t,ti,e,g,i,o})=>{const hb=g.hitBy&&g.hitBy.round===round-1&&e.gens[g.hitBy.i]?.troops>0?g.hitBy.i:null,tg=[];
       const put=j=>{const d=e.gens[j];if(d.troops<=0)return;if(d.dots.some(x=>x.name==='消沉')){timed(d,'weak',o.fat,1);tg.push({side:e.side,i:j,status:'疲弊'})}else{addDot(t,ti,i,d,'消沉',o.dot,'謀略',3);tg.push({side:e.side,i:j,status:'消沉'})}};
@@ -969,7 +983,7 @@ export function battle(A,B,R=Math.random){
         if((p=GP(g,'耀武',.3,.9))!=null&&round===(g.gc.耀武>.5?3:2)&&R()<p){const d=pickN(aliveIdx(e),1,R)[0];if(d!=null)e.gens[d].tn={until:round+Math.round(g.gc.耀武*2),to:i}}   // 耀武：挑釁敵軍單體
         if((p=GP(g,'背水',3,15))!=null&&g.troops<g.max*(.5+.2*g.gc.背水)){g.b.武勇+=p;g.sb.push({k:'武勇',v:p,until:round})}   // 背水：兵力低時加武勇
         if((p=GP(g,'止水',5,10))!=null&&round>=Math.ceil(6-2*g.gc.止水)&&!g.bs.shisui){g.bs.shisui=1;g.tm.push({k:'crit',v:p,until:99})}   // 止水：後半段會心
-        if((p=GP(g,'凌厲',5,15))!=null&&round===(g.gc.凌厲>.5?3:2)){g.lfv=Math.max(g.lfv||0,p);ixs(g).lfEnd=round}   // 凌厲：短暫離反
+        if((p=GP(g,'凌厲',5,15))!=null&&round===(g.gc.凌厲>.5?3:2))addLF(g,'凌厲',p,1,g)   // 凌厲：短暫離反
         if((p=GP(g,'石鐵',5,15))!=null&&round===(g.gc.石鐵>.5?3:2)){g.lj=Math.max(g.lj||0,p)}   // 石鐵：攻心
         if(round===1)for(const[k,to]of[['炯眼','智略'],['青嵐','速度'],['岩肌','統率'],['激突','武勇']])if((p=GP(g,k,6,18))!=null){const v=Math.round(p*10)/10;g.b[to]+=v;g.sb.push({k:to,v,until:1+Math.round(2*g.gc[k])})}   // 坐騎專屬：前 1~3 回合加屬性
         if(round===1&&(p=GP(g,'第一',4,8))!=null)g.tm.push({k:'crit',v:p,until:99},{k:'critS',v:p,until:99});   // 第一（三人張弓專屬，今川義元攜帶）：會心、奇謀 4~8%
@@ -1016,7 +1030,7 @@ export function battle(A,B,R=Math.random){
       for(const tt of T)for(const dg of tt.gens)if(dg.troops<=0&&dg.stBuffs&&!dg.purged){dg.purged=1;for(const b of dg.stBuffs)b.m.b[b.k]-=b.v}   // 陣亡者給的屬性加成一併失效
       const t=T[ti],g=t.gens[i],e=T[1-ti];
       if(g.troops<=0)continue;
-      ev({type:'turn',side:t.side,i,first:g.first===round});
+      ev({type:'turn',side:t.side,i,first:g.first===round});g.actR=round;
       if(t.ak?.t==='echigo'&&round>=t.ak.from&&R()<t.ak.p/100){const h=healTo(t,lowest(t),g,t.ak.heal/100,t.ak.st);if(h)ev({type:'skill',side:t.side,i,skill:t.ak.name,kind:'兵種',tg:[h]})}   // 越後先手組：第 2 回合起，我軍每人行動前機率恢復我軍單體（兵力比例最低者）   // 戰報：這位武將「開始行動」從這裡算（速度快的先）；在這之前的是回合開始階段
       if(t.ak?.t==='dragoon'){const a=t.ak;   // 龍騎兵：每人各自的彈丸；沒彈丸 → 這回合只裝填，有彈丸 → 機率開槍
         if(!(g.ammo>0))g.ammo=R()<a.p2/100?2:1;
@@ -1027,7 +1041,7 @@ export function battle(A,B,R=Math.random){
       // 裝備特技（首次獲得狀態時）：激昂（功能性增益 → 傷害提高 1~6%，1~2 回合）、堅韌（離反）／籠絡（攻心）→ 受治療提高 20~85%，1 回合
       {let p;
         if((p=GP(g,'激昂',1,6))!=null&&!g.bs.gekkou&&hasBuff(g)){g.bs.gekkou=1;timed(g,'dmg',p,1+Math.round(g.gc.激昂));aux('激昂',t.side,i,{side:t.side,i,status:`傷害 +${Math.round(p*10)/10}%`})}
-        if((p=GP(g,'堅韌',20,85))!=null&&!g.bs.kenjin&&(g.lfv||0)>0){g.bs.kenjin=1;timed(g,'healIn',p,1)}
+        if((p=GP(g,'堅韌',20,85))!=null&&!g.bs.kenjin&&LF(g)>0){g.bs.kenjin=1;timed(g,'healIn',p,1)}
         if((p=GP(g,'籠絡',20,85))!=null&&!g.bs.rouraku&&(g.lj||0)>0){g.bs.rouraku=1;timed(g,'healIn',p,1)}}
       const tick=()=>{for(const k in fx)if(--fx[k]<=0)delete fx[k]};
       if([...CTRLK].some(k=>fx[k]>0)||g.sealR===round)firstBad(g,'不動');
@@ -1036,7 +1050,8 @@ export function battle(A,B,R=Math.random){
       if(g.tc.dokugan){const w=g.b.武勇,z=g.b.智略,p=GP(g,'逆鱗',45,90),low=g.sb.some(x=>(x.k==='武勇'||x.k==='智略')&&x.v<0)||w<g.st.武勇||z<g.st.智略,r=p!=null&&low&&R()*100<p?0:Math.abs(w-z)/Math.max(w,z,1);   // 逆鱗（三日月兜，伊達政宗）：武勇／智略被降低時 45~90% 以最高值生效
        if(r<=.2)g.tm.push({k:'dmg',v:(i===0?15:10)*(1-r/.2),until:round})}   // 獨眼龍：武勇智略越接近傷害越高
       if(g.tc.yuretsu){g.b.武勇+=g.tc.yuretsu;g.sb.push({k:'武勇',v:g.tc.yuretsu,until:round})}   // 勇烈
-      if(g.tc.hafu&&round>=5){g.lfv=Math.max(g.lfv||0,10);if(g.troops<g.max*.5)g.tm.push({k:'dmg',v:10,until:round})}   // 破釜沉舟
+      if(g.tc.hafu&&round>=5){keepLF(g,'破釜沉舟',10);if(g.troops<g.max*.5)g.tm.push({k:'dmg',v:10,until:round})}   // 破釜沉舟
+      if(g.q==='舟中敵國'&&R()<.5&&addLF(g,'舟中敵國',6,1,g))aux('舟中敵國',t.side,i,{side:t.side,i,status:'離反 6%'});   // 兵學奇：每回合行動前 50% 獲得 6% 離反 1 回合
       if(t.gens.some(m=>m.tc.caide&&m.troops>0)&&(g.bs.caide||0)<2&&R()<.4){g.bs.caide=(g.bs.caide||0)+1;g.nu=28}   // 才德兼備
       // 三階菅笠（佐佐成政）：自身與武勇最高的友軍行動前判定
       for(let mi=0;mi<t.gens.length;mi++){const m=t.gens[mi];if(m.troops<=0)continue;for(const s of m.skills){const o=s.fx?.open;if(o?.t!=='sasa')continue;
@@ -1091,7 +1106,6 @@ export function battle(A,B,R=Math.random){
       const satCd=t.ak?.t==='satsuma'&&g.satCd===round&&!sealed;if(satCd)ev({type:'seal',side:t.side,i,why:`${t.ak.name}冷卻`});   // 薩摩鐵炮隊：普攻後冷卻 1 回合
       const swings=!sealed&&!satCd?(g.cb===round||(g.q==='虛實自在'&&R()<.1)?2:1):0;if(swings>0&&t.ak?.t==='satsuma')g.satCd=round+1;
       let gr=g.grR===round?.25:.5;
-      if(g.ix?.lfEnd<round){g.lfv=0;g.ix.lfEnd=99}
       const fk=g.skills.find(s=>s.fx?.open?.t==='fukushima')?.fx.open,rwp=(g.rwu>=round?g.rwp:0)+(fk?fk.p:0);
       const kn=g.skills.find(s=>s.fx?.open?.t==='kenshin')?.fx.open,mae=g.skills.some(s=>s.fx?.open?.t==='maeda')&&g.ix?.enh;
       let tmpA=null;{const c=g.ix?.c||0,extra=(kn&&c>0?c*kn.v+(c>=12?kn.full:0):0)+(mae?(g.skills.find(s=>s.fx?.open?.t==='maeda').fx.open.enh||50):0);if(extra&&swings>0){tmpA={k:'dmgAtk',v:extra,until:99};g.tm.push(tmpA)}}
@@ -1148,7 +1162,7 @@ export function battle(A,B,R=Math.random){
         if(h&&!h.shield&&e.gens[j].troops>0)for(const sk of e.gens[j].skills){const o=sk.fx?.open;   // 沉魚落雁：受到普通攻擊時反制
           if(o?.t==='react'&&R()<o.p){const k=['混亂','無策','疲弊'][Math.floor(R()*3)];if(k==='疲弊')timed(g,'weak',100,2);else g.fx[k]=Math.max(g.fx[k]||0,2)}
           if(o?.t==='gokihata'&&R()<o.p2&&g.troops>0){const al=aliveIdx(e).filter(x=>x!==j);if(al.length){const hh=hit(e,1-ti,al[Math.floor(R()*al.length)],t,i,o.a,'兵刃','被動');if(hh)ev({type:'skill',side:e.side,i:j,skill:sk.name,kind:sk.kind,tg:[hh]})}}   // 御旗盾無：友軍單體反擊
-          if(o?.t==='kokin'&&g.troops>0&&R()<o.p){const hh=hit(e,1-ti,j,t,i,o.a,'兵刃','被動');if(hh)ev({type:'skill',side:e.side,i:j,skill:sk.name,kind:sk.kind,tg:[hh]});const dg=e.gens[j];dg.lfv=Math.min(o.lf*o.max,(dg.lfv||0)+o.lf)}   // 古今獨步：反擊並累積離反（吸血）
+          if(o?.t==='kokin'&&g.troops>0&&R()<o.p){const hh=hit(e,1-ti,j,t,i,o.a,'兵刃','被動');if(hh)ev({type:'skill',side:e.side,i:j,skill:sk.name,kind:sk.kind,tg:[hh]});const dg=e.gens[j];keepLF(dg,'古今獨步',Math.min(o.lf*o.max,(dg.lfT?.古今獨步?.v||0)+o.lf))}   // 古今獨步：反擊並累積離反（吸血）
           if(o?.t==='chisaka'){const ix=ixs(e.gens[j]);if((ix.n||0)<5){ix.n=(ix.n||0)+1;e.gens[j].b.武勇+=o.v;e.gens[j].b.統率+=o.v;
             if(ix.n===5){const tg=[];for(const k of aliveIdx(t))tg.push(hit(e,1-ti,j,t,k,o.fin,'兵刃','指揮'));evS(e,j,sk.name,sk.kind,tg)}}}   // 耐苦成剛：被普攻累積，滿 5 次後對敵全體兵刃傷害
           if(o?.t==='counter'&&o.st&&j!==0){const dg=e.gens[j],ix=ixs(dg);ix.kn=(ix.kn||0)+1;if(ix.kn%4===0&&ix.kn<=12)dg.b.統率+=dg.st.統率*o.st/100}   // 堅忍不拔：非大將每受 4 次普攻統率提高
@@ -1203,7 +1217,7 @@ export function battle(A,B,R=Math.random){
   }
   if(round>K.rounds)round=K.rounds;
   while(pend.length){const x=pend.shift();log.push(x);note(x)}reconcile();
-  for(const t of T)for(const g of t.gens){for(const k of['b','fx','prep','bx','q','tm','dots','stBuffs','purged','cnt','lj','first','calmR','grR','sealR','tn','sb','sh','cb','imm','wen','wc','go','pl','ix','lfv','hitBy','cr','k3','baba','rwp','rwu','noPrepR','cz','jogeU','senN','shuR','msN','genEv','cdm','noConf','dong','shc','lh','hz','hzQ','hck','q72','merc','mercU','atkS','amayo','curSk','sealSt','sealSet','wnd','noHeal','rwd','sure'])delete g[k]}
+  for(const t of T)for(const g of t.gens){for(const k of['b','fx','prep','bx','q','tm','dots','stBuffs','purged','cnt','lj','first','calmR','grR','sealR','tn','sb','sh','cb','imm','wen','wc','go','pl','ix','lfv','lfT','actR','hitBy','cr','k3','baba','rwp','rwu','noPrepR','cz','jogeU','senN','shuR','msN','genEv','cdm','noConf','dong','shc','lh','hz','hzQ','hck','q72','merc','mercU','atkS','amayo','curSk','sealSt','sealSet','wnd','noHeal','rwd','sure'])delete g[k]}
   ev({type:'end',res});
   return{res,log,rounds:round};
 }
