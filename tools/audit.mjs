@@ -37,6 +37,14 @@ for(const[k,t]of Object.entries(D.teams||{}))for(const g of t)for(const s of g.s
 {const files=['slg/engine.js','slg/teamlib.js','slg/advisor.js','slg/aisearch.js','slg/game.js','land.html','generals.html','tools/recommend-lib.mjs'];
   const pats=[[/部隊的\(\.\+\?\)等級上升/,'兵種特性解析'],[/勢力將與大將保持一致/,'老獪判定'],[/轉變為其勢力/,'老狐狸判定'],[/new Set\(\['阿市','寧寧'/,'女性名單'],[/\[0,0\.5,1,1\.5,2,2\.5,3,4,5,6,7\]/,'協力表']];
   for(const f of files){const x=fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');for(const[re,nm]of pats)if(re.test(x))E('規則重複（只能寫在 slg/rules.js）',`${f}：${nm}`)}}
+// 效果覆蓋（2026-12-09 起）：說明裡的效果引擎沒做就報錯；已確認的例外列在 OK_GAP
+{const {execFileSync}=await import('node:child_process'),os=await import('node:os'),out=os.tmpdir()+'/effect-audit.json';
+  execFileSync(process.execPath,[new URL('./effect-audit.mjs',import.meta.url).pathname,out],{stdio:'ignore'});
+  const A=JSON.parse(fs.readFileSync(out,'utf8')),OK_GAP=new Set(['勇猛無前','鬼義重']);   // 勇猛無前：skCal 實測校正已含；鬼義重：useSkill 專門程式碼
+  for(const x of A.戰法)if(x.st.startsWith('漏效果')&&!OK_GAP.has(x.name))E('戰法說明的效果引擎沒做（effect-audit）',`${x.name}：${x.miss.join('、')}`);
+  for(const x of A.兵學奇)if(x.st!=='有實作')E('兵學奇節點引擎沒做',x.name);
+  for(const x of A.兵學正)if(x.st!=='有讀取')E('兵學正節點引擎沒讀',`${x.key}（${x.example}）`);
+  for(const x of A.大將技)if(x.st==='未實作')E('大將技引擎沒做',x.name);else if(x.st!=='有建模')W('大將技用期望值換算',x.name)}
 fs.writeFileSync(new URL('./audit-result.json',import.meta.url),JSON.stringify({err,warn},null,1));
 const nE=Object.values(err).reduce((a,v)=>a+v.length,0);
 console.log(`錯誤 ${nE} 筆`);for(const[k,v]of Object.entries(err))console.log(`  ✗ ${k}：${v.length}（${v.slice(0,5).join('、')}${v.length>5?'…':''}）`);
