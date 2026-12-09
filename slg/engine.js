@@ -90,7 +90,7 @@ function parseBuffs(x){
 // 兵種技（kind＝兵種）：說明文字寫的是「將○兵進階為…」，整隊（3 人）開場就生效。arm＝需要的隊伍兵種。數值 [Lv1, 滿級]。
 // buf＝開場屬性／％加成；ak＝條件效果（治療、回生、反擊、密報、冷卻…，2026-12-02 補齊，battle() 裡的 AKH 依 ak.t 處理）；lord＝統領（裝備這招的武將）是誰時的額外效果
 const ARMSK={
-  龍騎兵:{arm:'鐵炮',each:{rate:[35,70],dmg:[52,104],dtype:'auto'}},   // 彈丸機制簡化成每回合機率打一次
+  龍騎兵:{arm:'鐵炮',ak:{t:'dragoon',p:[35,70],p2:[25,25],dmg:[52,104],lord:'伊達政宗',lp:[20,40]}},   // 彈丸機制（2026-12-09 照 17 場戰報實測改）：全隊 3 人各自有彈丸；沒彈丸的回合只裝填（25% 裝 2 發）不開槍，第 1 回合一定不開槍；有彈丸時 70% 開槍消耗 1 發；伊達政宗統領時行動後 40% 補 1 發。「受速度／武勇影響」的縮放測不出來，不模擬
   伊賀忍者:{arm:'弓',buf:[{k:'stat:武勇',v:[5,10]},{k:'stat:速度',v:[5,10]}],ak:{t:'iga',n:2,p:[35,35],dmg:[51,102]}},   // 每名敵將 2 份密報；普攻後 35% 消耗 1 份追加兵刃傷害；用完使其疲弊 1 回合
   三河弓兵隊:{arm:'弓',buf:[{k:'stat:統率',v:[10,20]}],ak:{t:'kaisei',rounds:3,p:[17.5,35],heal:[32.5,65],st:'統率'}},   // 前 3 回合回生：受到傷害時機率恢復兵力
   越後先手組:{arm:'騎',buf:[{k:'stat:速度',v:[12,24]}],ak:{t:'echigo',from:2,p:[17.5,35],heal:[39,78],st:'武勇',lord:'上杉謙信'}},   // 第 2 回合起，我軍每人行動前機率恢復我軍單體兵力
@@ -466,6 +466,7 @@ export function battle(A,B,R=Math.random){
     satsuma:a=>`普攻改為謀略傷害，普攻後冷卻 1 回合${a.lord?'（島津貴久統領：傷害率 +'+(+a.lordV.toFixed(1))+'%）':''}`,
     kyuyo:a=>`第 ${a.rounds.join('、')} 回合休養：每人恢復兵力（治療率 ${+a.heal.toFixed(1)}%，受統率影響）`,
     iga:a=>`每名敵將 ${a.n} 份密報：普攻後 ${+a.p.toFixed(0)}% 消耗 1 份追加兵刃傷害（${+a.dmg.toFixed(1)}%），用完使其疲弊 1 回合`,
+    dragoon:a=>`全隊每人各自裝填彈丸：沒彈丸的回合裝填 1 發（${+a.p2.toFixed(0)}% 裝 2 發）不開槍；有彈丸時 ${+a.p.toFixed(1)}% 機率開槍攻擊敵軍單體（傷害率 ${+a.dmg.toFixed(1)}%）${a.lord?`；伊達政宗統領：每人行動後 ${+a.lp.toFixed(1)}% 機率再裝填 1 發`:''}`,
     akazonae:a=>a.lord?`飯富虎昌統領：全隊累計 ${a.need} 次會心後全軍出擊（每人 ${+a.dmg.toFixed(1)}%）`:''};
   const openInfo=()=>{const out=[],SN=['我方','對方'];
     const[A0,B0]=T;if(COUNTER[A0.arm]?.includes(B0.arm))out.push({type:'info',side:0,text:`兵種相剋：${A0.arm}兵 剋 ${B0.arm}兵 → ${SN[0]}兵刃傷害 ×${K.counter[0]}、${SN[1]}兵刃傷害 ×${K.counter[1]}`});
@@ -544,7 +545,7 @@ export function battle(A,B,R=Math.random){
     }});
   // 兵種技的條件效果（2026-12-02）：隊伍兵種相符的第一個兵種技生效；統領＝裝備這招的武將。不符的記下來，戰報開場說明為什麼沒效果
   for(const t of T){t.ak=null;t.akOff=[];t.akS={cnt:0,need:0,trig:0,crit:0,done:false,mitsu:{}};
-    t.gens.forEach((g,i)=>{g.firstAct=g.skills.find(x=>x.kind==='主動')||null;for(const sk of g.skills)if(sk.kind==='兵種'&&sk.arm){
+    t.gens.forEach((g,i)=>{g.ammo=0;g.firstAct=g.skills.find(x=>x.kind==='主動')||null;for(const sk of g.skills)if(sk.kind==='兵種'&&sk.arm){
       if(sk.arm!==t.arm)t.akOff.push({i,name:sk.name,need:sk.arm});else if(!t.ak){t.ak={...(sk.ak||{}),name:sk.name,by:i,lord:!!sk.ak?.lord&&g.n===sk.ak.lord};t.akSk=sk}}});
     const a=t.ak;if(!a)continue;
     if(a.t==='fukutsu')t.akS.need=a.need;
@@ -1005,6 +1006,11 @@ export function battle(A,B,R=Math.random){
       if(g.troops<=0)continue;
       ev({type:'turn',side:t.side,i,first:g.first===round});
       if(t.ak?.t==='echigo'&&round>=t.ak.from&&R()<t.ak.p/100){const h=healTo(t,lowest(t),g,t.ak.heal/100,t.ak.st);if(h)ev({type:'skill',side:t.side,i,skill:t.ak.name,kind:'兵種',tg:[h]})}   // 越後先手組：第 2 回合起，我軍每人行動前機率恢復我軍單體（兵力比例最低者）   // 戰報：這位武將「開始行動」從這裡算（速度快的先）；在這之前的是回合開始階段
+      if(t.ak?.t==='dragoon'){const a=t.ak;   // 龍騎兵：每人各自的彈丸；沒彈丸 → 這回合只裝填，有彈丸 → 機率開槍
+        if(!(g.ammo>0))g.ammo=R()<a.p2/100?2:1;
+        else if(R()<a.p/100){g.ammo--;t.drgSk??={name:a.name,kind:'兵種',modeled:'text',dmg:a.dmg/100,dtype:'auto',n:[1,1],text:''};useSkill(t,ti,i,t.drgSk);
+          if(routed(e)){res=ti===0?'W':'L';break outer}}
+        if(a.lord&&R()<a.lp/100)g.ammo++}   // 伊達政宗統領：行動後機率補 1 發（行動後才補，下回合起可用）
       const fx=g.fx;
       // 裝備特技（首次獲得狀態時）：激昂（功能性增益 → 傷害提高 1~6%，1~2 回合）、堅韌（離反）／籠絡（攻心）→ 受治療提高 20~85%，1 回合
       {let p;
