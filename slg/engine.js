@@ -1008,9 +1008,9 @@ export function battle(A,B,R=Math.random){
       if(t.ak?.t==='echigo'&&round>=t.ak.from&&R()<t.ak.p/100){const h=healTo(t,lowest(t),g,t.ak.heal/100,t.ak.st);if(h)ev({type:'skill',side:t.side,i,skill:t.ak.name,kind:'兵種',tg:[h]})}   // 越後先手組：第 2 回合起，我軍每人行動前機率恢復我軍單體（兵力比例最低者）   // 戰報：這位武將「開始行動」從這裡算（速度快的先）；在這之前的是回合開始階段
       if(t.ak?.t==='dragoon'){const a=t.ak;   // 龍騎兵：每人各自的彈丸；沒彈丸 → 這回合只裝填，有彈丸 → 機率開槍
         if(!(g.ammo>0))g.ammo=R()<a.p2/100?2:1;
-        else if(R()<a.p/100){g.ammo--;t.drgSk??={name:a.name,kind:'兵種',modeled:'text',dmg:a.dmg/100,dtype:'auto',n:[1,1],text:''};useSkill(t,ti,i,t.drgSk);
+        else if(R()<Math.min(.95,a.p/100*(1+((g.b.速度??80)-80)/100))){g.ammo--;t.drgSk??={name:a.name,kind:'兵種',modeled:'text',dmg:a.dmg/100,dtype:'auto',n:[1,1],text:''};useSkill(t,ti,i,t.drgSk);
           if(routed(e)){res=ti===0?'W':'L';break outer}}
-        if(a.lord&&R()<a.lp/100)g.ammo++}   // 伊達政宗統領：行動後機率補 1 發（行動後才補，下回合起可用）
+        if(a.lord&&R()<Math.min(.95,a.lp/100*1.8))g.ammo++}   // 暫定校正（2026-12-09，Joe 5 場＋他人 1 場總覽回測）：開槍率 ×(1+(速度−80)/100) 上限 95%；政宗補彈 ×1.8 上限 95%。說明寫受速度／武勇智略影響但沒給換算；兩組資料速度都在 110~120，速度的斜率還沒分開，等低速度對照戰報再細分   // 伊達政宗統領：行動後機率補 1 發（行動後才補，下回合起可用）
       const fx=g.fx;
       // 裝備特技（首次獲得狀態時）：激昂（功能性增益 → 傷害提高 1~6%，1~2 回合）、堅韌（離反）／籠絡（攻心）→ 受治療提高 20~85%，1 回合
       {let p;
