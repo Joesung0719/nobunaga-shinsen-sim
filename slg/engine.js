@@ -16,7 +16,7 @@ export const K={
   base:5.2,          // 傷害基數 = √兵力 × base × 傷害率 × 屬性差係數
   healBase:4.4,      // 治療基數（259 筆治療擬合 ≈ 4.5，與舊值 4.2 接近，維持獨立，不跟著傷害 base 變）
   // 個別戰法實測校正（戰報實際傷害 ÷ 引擎預測，樣本 ≥12 次且離散小）：說明文字的傷害率和實戰對不上，乘上這個倍率
-  skCal:{亂世戰華:1.41,比翼連理:1.25,勇猛無前:1.17,破陣亂舞:1.3,誘敵深入:1.34,矢石飛交:.8,荷馱崩:.73,疾風迅雷:.73,電光雷轟:.77,反討之計:.65},
+  skCal:{亂世戰華:.705,比翼連理:1.25,勇猛無前:1.17,破陣亂舞:1.3,誘敵深入:1.34,矢石飛交:.8,荷馱崩:.73,疾風迅雷:.73,電光雷轟:.77,反討之計:.65},
   statDiv:280,       // 屬性差係數 = 1 + (攻方屬性 − 守方屬性) / statDiv，夾在 0.3～3
   counter:[1.125,0.875],   // 兵種相剋：有利 ×1.125、不利 ×0.875（sanguo-zhi.com 22 場固定條件實測，也乘在保底上；2026-11-25 我們自己的擬合是 1.10／0.87）
   // 2026-11-30 傷害／治療模型（sanguo-zhi.com 實測，battle_model v1.6）：dmgModel 'sz'＝新模型，'sqrt'＝舊的 √兵力 模型（回測比較用）
@@ -142,7 +142,7 @@ const SKFX={
   融通無礙:()=>({cast:{t:'rateup',v:hi(6,12),dur:2,max:2}}),
   // 2026-11-23 補建模的固有戰法（Joe 要求）：照說明文字，「受XX影響」的縮放不模擬，取顯示的滿級／Lv 內插值；機率類每回合判定。
   風林火山:()=>({open:{t:'fuurin',wind:hi(11,22),lin:hi(46,92)/100,fire:hi(78,156)/100,mount:hi(11,22)}}),
-  伊達風采:()=>({open:{t:'date',r:hi(46,92)/100,st:hi(2.5,5)}}),
+  伊達風采:()=>({open:{t:'date',r:hi(46,92)/100,st:hi(2.5,5),br:hi(67,134)/100}}),   // 計數算政宗自己造成的所有兵刃／謀略傷害（普攻、戰法、兵種技），不只風采本身
   松柏之操:()=>({open:{t:'matsu',v:hi(7.5,15)}}),   // 只模擬大將非自帶主動發動率；副將減傷沒模擬
   武田之赤備:()=>({open:{t:'akabe',crit:hi(10,20),p:hi(12.5,25)/100,rate:hi(69,138)/100,dec:hi(7.5,15)}}),
   軍神:()=>({open:{t:'kenshin',p:hi(33,66)/100,v:hi(5,10),full:hi(80,160)}}),
@@ -249,7 +249,7 @@ export const BOSSFX={
   三河魂:s=>{s.bossTm=[{k:'takenAtkRush',v:20,p:1}]},               // 被普攻時 80% 由武勇最高友軍援護（換算：自身受普攻傷害 -20%）
   風林火山:s=>{const o=s.fx.open;o.wind*=1.1;o.mount*=1.1;o.lin*=1.1;o.fire*=1.1},   // 選中更多目標 +25%（期望值 +10%）
   表裡比興:s=>{s.dmg*=1.03},                                        // 混亂目標分擔 3% 傷害
-  伊達風采:s=>{s.fx.open.r*=1.15},                                  // 疊滿後額外兩擊 134%（期望值 +15%）
+  伊達風采:s=>{s.fx.open.boss=1},                                   // 疊滿後下次消耗風采，額外兵刃＋謀略各一擊（67→134%），每場一次
   鬼若子:s=>{s.fx.open.st*=1.25},                                   // 選中更多目標 +25%
   相模之獅:s=>{s.heal=(s.heal||0)+.40*.3},                          // 鐵壁沒生效時治療 40%（約 3 成）
   三州總大將:s=>{if(s.heal)s.heal*=1.25},                           // 額外恢復 1 人的機率受智略影響（50%→約 75%）
@@ -354,6 +354,7 @@ function parseSkill0(name,D){
   if(ib<0&&im<0)sk.dtype=/普通攻擊|亂舞|連擊/.test(x)?'兵刃':'謀略';   // 一力當先（亂舞）是兵刃
   else if(/傷害率[\d.%→]+，受智略影響/.test(x)&&!/造成[\d.%→]*兵刃傷害|兵刃傷害（傷害率/.test(x))sk.dtype='謀略';   // 大智不智（消沉）吃智略
   if(t.tags?.includes('兵謀'))sk.dtype='auto';
+  if(/兵刃傷害（傷害率/.test(x)&&/謀略傷害（傷害率/.test(x))sk.dual=true;   // 兵謀雙傷（攻其不備、亂世戰華、岐阜侍從、海道第一）：兵刃、謀略各打一次（2026-12-09 改；舊版當成一次 auto 傷害）
   const tm=x.match(/對敵軍(單體|全體|群體（\d(?:-\d)?人）)/);
   sk.n=targetCount(tm?tm[1]:/^敵軍/.test(t.target||'')?t.target:'單體');
   if(dm)sk.dmg=hi(dm[1],dm[2])/100;
@@ -552,9 +553,17 @@ export function battle(A,B,R=Math.random){
     if(a.t==='satsuma')for(const g of t.gens){g.atkS=1;if(a.lord)g.tm.push({k:'dmgAtk',v:a.lordV-40,until:99,why:`兵種技【${a.name}】統領`})}}
   // 固有戰法補建模（2026-11-23）：開場設定。狀態放 g.ix（戰鬥結束時清掉）。
   const ixs=g=>g.ix||(g.ix={});
+  // 伊達風采：每造成 2 次兵刃＋2 次謀略傷害疊 1 層（武勇、智略 +2.5→5%，最多 4 層），疊滿後改為獲得 1 層風采
+  function dateCount(t,i,dtype){const g=t.gens[i],D=g.dateS;if(dtype==='兵刃')D.nb++;else if(dtype==='謀略')D.ns++;else return;
+    while(D.nb>=2&&D.ns>=2){D.nb-=2;D.ns-=2;
+      if(D.st<4){D.st++;g.b.武勇+=g.st.武勇*D.o.st/100;g.b.智略+=g.st.智略*D.o.st/100;
+        if(D.st===4){D.fullR=round;if(D.o.boss)D.pend=1}
+        aux('伊達風采',t.side,i,{side:t.side,i,status:`屬性提升 第${D.st}層`+(D.st===4?'（疊滿）':'')})}
+      else{D.f++;D.extra++;aux('伊達風采',t.side,i,{side:t.side,i,status:'獲得 1 層風采'})}}}
   const IO={
     banjaku:({g,o})=>{g.tm.push({k:'taken',v:o.v,until:99,src:g})},
     hizen:({g,o})=>{g.hz=o},
+    date:({g,o})=>{g.dateS={f:5,nb:0,ns:0,st:0,o,pend:0,fullR:0,used:0,extra:0,bossR:0}},
     hachiku:({g,o})=>{g.hck={n:0,v:o.v,max:o.max}},
     gekka:({t,g,o})=>{ixs(g).gk2=pickN(t.gens.map((_,j)=>j).filter(j=>t.gens[j]!==g),2,R);ixs(g).gkn=0;ixs(g).gkv=o.v},
     chisha:({t,g,o})=>{const al=pickN(t.gens.map((_,j)=>j),2,R),strat=t.gens.filter(m=>m.b.智略>m.b.武勇).length*2>t.gens.length;for(const j of al){const m=t.gens[j];m.tm.push({k:'takenBlade',v:strat?o.up:o.v,until:3,src:g},{k:'takenStrat',v:strat?o.v:o.up,until:3,src:g},{k:'weak',v:5,until:3})}},   // 智者樂水
@@ -616,6 +625,8 @@ export function battle(A,B,R=Math.random){
   const skUp=(g,sk)=>{const u=SKUP[sk.name];if(!u||sk!==g.skills[0])return 0;const p=GP(g,u[0],u[1],u[2]);return p==null?0:p/100*(sk.cal||1)};
   // kind: 'atk' 普通攻擊、戰法類型（主動／突擊／指揮／被動）或 '兵學'；prep: 準備後發動的主動戰法
   function hit(src,st,s,dst,dt,rate,dtype,kind='atk',prep=false){
+    if(dtype==='dual'){const a=hit(src,st,s,dst,dt,rate,'兵刃',kind,prep);if(dst.gens[dt].troops<=0)return a;const b=hit(src,st,s,dst,dt,rate,'謀略',kind,prep);   // 兵謀雙傷：兩次獨立傷害，合併成一筆紀錄
+      if(!a||!b)return a||b;return{...b,v:(a.v||0)+(b.v||0),dtype:'兵刃＋謀略',crit:a.crit||b.crit,q:a.q,rout:b.rout}}
     const g=src.gens[s];let d=dst.gens[dt];
     if(d.troops<=0)return null;
     if(d.engo&&d.engo.until>=round&&src!==dst){const pj=d.engo.by,pm=dst.gens[pj];if(pm&&pm.troops>0&&pj!==dt){dt=pj;d=pm}}   // 薰風（金小札色色威）：援護友軍，代為承受傷害
@@ -674,6 +685,7 @@ export function battle(A,B,R=Math.random){
     {const p=GP(d,'架勢',.5,1),pr=GP(d,'架勢',.4,.8);if(p!=null&&dtype==='兵刃'&&kind!=='反'&&round>=4&&round<=6&&!d.kamD&&d.troops>0&&R()<pr){d.kamD=1;const hh=hit(dst,dt,dt,src,s,p,'兵刃','反');if(hh)aux('架勢（反擊）',dst.side,dt,hh)}}   // 架勢：首次受兵刃傷害後反擊
     {const p=GP(d,'詭計',.5,1),pr=GP(d,'詭計',.4,.8);if(p!=null&&dtype==='謀略'&&kind!=='反'&&round>=4&&round<=6&&!d.kikD&&d.troops>0&&R()<pr){d.kikD=1;const hh=hit(dst,dt,dt,src,s,p,'謀略','反');if(hh)aux('詭計（反擊）',dst.side,dt,hh)}}   // 詭計：首次受謀略傷害後反擊
     g.dr=round;d.dmgIn=(d.dmgIn||0)+v;
+    if(g.dateS&&kind!=='dot'&&src!==dst&&v>0)dateCount(src,s,dtype);   // 伊達風采：自己造成的每次兵刃／謀略傷害都計數
     {const p=GP(d,'白瀧',5,10);if(p!=null&&kind!=='atk'&&kind!=='反'&&d.troops>0&&R()*100<p){const mx=d.gc.白瀧>.5?2:1,n=d.tm.filter(x=>x.hakuse&&x.until>=round).length;if(n<mx){const v2=Math.round((10+15*d.gc.白瀧)*10)/10;d.tm.push({k:'crit',v:v2,until:round+Math.round(d.gc.白瀧),hakuse:1});aux('白瀧',dst.side,dt,{side:dst.side,i:dt,status:`會心 +${v2}%`})}}}   // 白瀧（惣黑熊毛具足專屬）
     if(dtype==='兵刃'&&d.shc){if(d.shc.n<10){d.shc.n++;d.b.武勇+=d.shc.st}}   // 死中求活：受兵刃傷害後武勇疊加
     if(!d.lh||d.lh.round!==round)d.lh={round,s};
@@ -743,9 +755,9 @@ export function battle(A,B,R=Math.random){
       const dR=sk.dmg+skUp(g,sk);
       if(g.fx.混亂){   // 混亂：戰法傷害目標也在敵我全部武將中隨機選（戰報 176 次混亂中的戰法傷害 40% 打到友軍，2026-11-25）
         const pool=[...aliveIdx(e).map(j=>[e,j]),...aliveIdx(t).filter(j=>j!==i).map(j=>[t,j])];
-        for(const [side,j] of pickN(pool,nT,R)){const h=hit(t,ti,i,side,j,dR,sk.dtype,sk.kind,!!o?.prepared);if(h)(side===e?tg:allyTg).push(side===e?h:{...h,confused:true})}}
+        for(const [side,j] of pickN(pool,nT,R)){const h=hit(t,ti,i,side,j,dR,(sk.dual?'dual':sk.dtype),sk.kind,!!o?.prepared);if(h)(side===e?tg:allyTg).push(side===e?h:{...h,confused:true})}}
       else{const ids=pickN(aliveIdx(e),nT,R);
-      for(const j of ids){const h=hit(t,ti,i,e,j,sk.sealDmg&&isSealed(e.gens[j])?sk.sealDmg+skUp(g,sk):dR,sk.dtype,sk.kind,!!o?.prepared);if(h)tg.push(h)}}
+      for(const j of ids){const h=hit(t,ti,i,e,j,sk.sealDmg&&isSealed(e.gens[j])?sk.sealDmg+skUp(g,sk):dR,(sk.dual?'dual':sk.dtype),sk.kind,!!o?.prepared);if(h)tg.push(h)}}
       if(sk.ally2){const al=aliveIdx(t),a=al.reduce((x,y)=>t.gens[y].b.武勇>t.gens[x].b.武勇?y:x,al[0]);   // 啄木鳥：武勇最高的友軍（可含自己）對同一目標兵刃傷害
         if(a!=null)for(const h0 of tg.filter(x=>x.side===e.side&&x.v!=null)){if(e.gens[h0.i].troops<=0)continue;const h=hit(t,ti,a,e,h0.i,sk.ally2,'兵刃',sk.kind);if(h)tg.push({...h,by:a})}}
       if(sk.name==='鬼義重'&&sk===g.skills[0]){const v=65+(GP(g,'威懾',8,35)||0);for(const h of tg){const d=e.gens[h.i];if(h.v==null||d.troops<=0)continue;d.b.統率-=v;d.sb.push({k:'統率',v:-v,until:round});h.status=`統率 -${Math.round(v)}`}}   // 鬼義重：統率降低 65（滿級）；威懾（八文字長義，佐竹義重）再 +8~35
@@ -886,10 +898,10 @@ export function battle(A,B,R=Math.random){
   };
   // 行動前觸發（指揮／被動不受控制影響，所以放在控制判定之前）：伊達風采、一切皆空
   const IA={
-    date:({t,ti,e,g,i,o})=>{const ix=ixs(g);if(ix.f==null){ix.f=5;ix.nb=0;ix.ns=0;ix.st=0}if(ix.f<=0)return;ix.f--;const tg=[];
-      let al=aliveIdx(e);if(!al.length)return;let h=hit(t,ti,i,e,al[Math.floor(R()*al.length)],o.r,'兵刃','指揮');if(h){tg.push(h);ix.nb++}
-      al=aliveIdx(e);if(al.length){h=hit(t,ti,i,e,al[Math.floor(R()*al.length)],o.r,'謀略','指揮');if(h){tg.push(h);ix.ns++}}
-      while(ix.nb>=2&&ix.ns>=2){ix.nb-=2;ix.ns-=2;if(ix.st<4){ix.st++;g.b.武勇+=g.st.武勇*o.st/100;g.b.智略+=g.st.智略*o.st/100}else ix.f++}
+    date:({t,ti,e,g,i,o})=>{const D=g.dateS;if(!D||D.f<=0)return;D.f--;D.used++;const tg=[],bp=D.pend;D.pend=0;
+      const one=(r,ty)=>{const al=aliveIdx(e);if(!al.length)return;const h=hit(t,ti,i,e,al[Math.floor(R()*al.length)],r,ty,'指揮');if(h)tg.push(h)};
+      one(o.r,'兵刃');one(o.r,'謀略');
+      if(bp){D.bossR=round;one(o.br,'兵刃');one(o.br,'謀略')}   // 大將技：疊滿後下次消耗風采，額外兵刃＋謀略
       evS(t,i,'伊達風采','指揮',tg)},
     terumune:({t,e,g,i,o})=>{if(R()>=o.p)return;const j=pickN(aliveIdx(e),1,R)[0];if(j==null)return;e.gens[j].fx.封擊=Math.max(e.gens[j].fx.封擊||0,2);g.fx.封擊=Math.max(g.fx.封擊||0,2);evS(t,i,'樽俎折衝','指揮',[{side:e.side,i:j,status:'封擊'},{side:t.side,i,status:'封擊'}])},
     kami:({t,ti,e,g,i,o})=>{if(R()>=o.p)return;const tg=[];const ix=ixs(g);
@@ -1143,15 +1155,15 @@ export function battle(A,B,R=Math.random){
           if(o?.t==='counter'&&g.troops>0){const hh=hit(e,1-ti,j,t,i,j===0?o.a:o.b,'兵刃','atk');if(hh)ev({type:'skill',side:e.side,i:j,skill:sk.name,kind:sk.kind,tg:[hh]})}}   // 堅忍不拔：反擊
         if(h&&!h.shield)for(const m of e.gens){if(m.troops<=0)continue;for(const s of m.skills){const o=s.fx?.open;if(o?.t==='mikawa'&&(g.k3||0)<8){g.k3=(g.k3||0)+1;for(const k of ST4)g.b[k]-=g.st[k]*o.v/100}}}   // 三河魂：被普攻時攻擊者全屬性降低（最多 8 次）
         if(g.q==='剛柔相濟'&&R()<gr){g.grR=round;gr=.25;const hh=healTo(t,i,g,.6);if(hh)ev({type:'skill',side:t.side,i,skill:'剛柔相濟',kind:BG,tg:[hh]})}
-        if(h&&e.gens[j].troops>0)for(const sk of g.skills)if(sk.afterAtk&&R()<sk.afterAtk){const k2=hit(t,ti,i,e,j,sk.dmg,sk.dtype,'被動');if(k2)ev({type:'skill',side:t.side,i,skill:sk.name,kind:sk.kind,tg:[k2]})}   // 天神山殘照：普攻後機率追擊
+        if(h&&e.gens[j].troops>0)for(const sk of g.skills)if(sk.afterAtk&&R()<sk.afterAtk){const k2=hit(t,ti,i,e,j,sk.dmg,(sk.dual?'dual':sk.dtype),'被動');if(k2)ev({type:'skill',side:t.side,i,skill:sk.name,kind:sk.kind,tg:[k2]})}   // 天神山殘照：普攻後機率追擊
         if(h&&e.gens[j].troops>0)for(const sk of g.skills)if(sk.kind==='突擊'&&sk.modeled!=='none'&&R()<sk.rate+M(g,'rushRate')/100+(g.hitBy?.round!==round?((sk===g.skills[0]?g.tc.gong:g.tc.meng)||0)/100:0)){
           // 突擊 hits the same target as the normal attack
           const rx=sk.fx?.rush,xt=[],dR=sk.dmg+skUp(g,sk),wasNS=e.gens[j].fx.無策>0;   // 雷刃（雷切專屬，立花道雪攜帶）：雷鳴傷害率提升
           const rn=rx?.t==='tanki'?pickN(aliveIdx(e),1,R):sk.rushN&&sk.n[1]>1?pickN(aliveIdx(e),sk.n[1],R):null;   // 當機立斷「選擇敵軍單體」：隨機選，不一定是普攻目標（2026-12-07 戰報：普攻寧寧，當機立斷打黑田官兵衛＋額外豐臣秀吉）；野之虎群體 2 人同樣隨機（普攻毛利元就，野之虎打伊達政宗＋島津義久）
           if(rx?.t==='tanki')for(const q of rn)xt.push(...strip(e,q,2));   // 當機立斷：先解除 2 個增益
-          const k2=rn?{side:e.side,i:j}:sk.dmg?hit(t,ti,i,e,j,dR,sk.dtype,'突擊'):{side:e.side,i:j};
-          if(rn)for(const q of rn){const hq=hit(t,ti,i,e,q,dR,sk.dtype,'突擊');if(hq)xt.push(hq)}
-          if(rx?.t==='tanki'&&R()<.5){const q=pickN(aliveIdx(e).filter(x=>x!==rn[0]),1,R)[0]??rn[0];if(q!=null){xt.push(...strip(e,q,2));const hq=hit(t,ti,i,e,q,sk.dmg,sk.dtype,'突擊');if(hq)xt.push(hq)}}
+          const k2=rn?{side:e.side,i:j}:sk.dmg?hit(t,ti,i,e,j,dR,(sk.dual?'dual':sk.dtype),'突擊'):{side:e.side,i:j};
+          if(rn)for(const q of rn){const hq=hit(t,ti,i,e,q,dR,(sk.dual?'dual':sk.dtype),'突擊');if(hq)xt.push(hq)}
+          if(rx?.t==='tanki'&&R()<.5){const q=pickN(aliveIdx(e).filter(x=>x!==rn[0]),1,R)[0]??rn[0];if(q!=null){xt.push(...strip(e,q,2));const hq=hit(t,ti,i,e,q,sk.dmg,(sk.dual?'dual':sk.dtype),'突擊');if(hq)xt.push(hq)}}
           else if(rx?.t==='nouka'){const n=2+Math.floor(R()*3);for(let q=0;q<n;q++){if(R()<.5){const al=aliveIdx(e);if(!al.length)break;const hq=hit(t,ti,i,e,al[Math.floor(R()*al.length)],rx.dmg,'謀略','突擊');if(hq)xt.push(hq)}else{const hq=healTo(t,lowest(t),g,rx.heal);if(hq)xt.push(hq)}}}   // 能鷹隱爪
           else if(rx?.t==='kochu')for(const q of aliveIdx(t)){if(q===i)continue;const m=t.gens[q];   // 孫注一擲（官方預告寫孤注一擲）：友軍（不含自己）
             if(m.cb===round){const hq=healTo(t,q,g,rx.heal,'統率');if(hq)xt.push(hq)}
