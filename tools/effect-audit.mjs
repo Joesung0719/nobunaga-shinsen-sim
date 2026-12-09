@@ -8,7 +8,7 @@ const D=J('land.json'),SRC=fs.readFileSync(new URL('../slg/engine.js',import.met
 const block=(start)=>{const i=SRC.indexOf(start);let d=0,j=SRC.indexOf('{',i);for(let k=j;k<SRC.length;k++){if(SRC[k]==='{')d++;else if(SRC[k]==='}'&&--d===0)return SRC.slice(j,k+1)}return''};
 const keysOf=b=>new Set([...b.matchAll(/^\s*([^\s:/'"{}()]+):/gm)].map(m=>m[1]));
 const EQ=fs.readFileSync(new URL('../slg/equipment.js',import.meta.url),'utf8');
-const SKFXK=keysOf(block('const SKFX=')),INNFIXK=keysOf(block('const INNFIX=')),BOSSB=block('export const BOSSFX=');
+const SKFXK=new Set([...keysOf(block('const SKFX=')),...keysOf(block('const CASTX='))]),INNFIXK=keysOf(block('const INNFIX=')),BOSSB=block('export const BOSSFX=');
 // 效果類別：關鍵字 → 引擎是否涵蓋的判斷
 const CTRL=['威壓','麻痺','混亂','無策','封擊'],DOT=['火傷','水攻','中毒','潰走','消沉'];
 const FUNC=['離反','攻心','連擊','規避','鐵壁','洞察','先攻','必中','破陣','亂舞','反擊','援護','分擔','免疫','挑釁','牽制','疲弊','禁療','淨化','休養','回生','叛逃','驅散','解除','蓄勢','傭兵','密報'];
