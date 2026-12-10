@@ -396,6 +396,7 @@ function parseSkill0(name,D){
     m=x.match(/使敵軍(單體|群體（(\d)人）)造成傷害降低([\d.]+)%(?:→([\d.]+)%)?，持續(\d)回合/);   // 威壓（口羽通良）：敵軍造成傷害降低
     if(m)sk.wk={n:m[2]?+m[2]:1,v:hi(m[3],m[4]),dur:+m[5]}}
   sk.rate=rate;
+  if(/^隨機執行一種效果/.test(x)&&sk.dmg&&sk.heal)sk.either=true;   // 一六勝負：傷害、治療隨機二選一（各 50%），不是兩個都做（2026-12-10 修）
   if(sk.dmg||sk.heal||sk.status||sk.self||sk.buf||sk.regen||sk.dot||sk.sm||sk.wk)sk.modeled='text';
   if(sk.modeled==='text'&&!(sk.dmg||sk.heal||sk.status||sk.self))sk.buffOnly=true;   // （持續傷害／屬性增減／降傷也算「非純增益」但先維持 buffOnly，避免改動劇本隨機抽戰法）   // 只有增益：劇本隨機抽戰法不用，免得改動既有劇本的武將配招（hash 分配）
   return sk;
@@ -880,7 +881,8 @@ export function battle(A,B,R=Math.random){
       if(addLF(g,sk.name,c0.v,c0.dur,g))preSt.push({side:t.side,i,status:`離反 ${+c0.v.toFixed(1)}%`});
       if(c0.ally){const o=pickN(aliveIdx(t).filter(x=>x!==i),1,R)[0];if(o!=null&&addLF(t.gens[o],sk.name,c0.v,c0.dur,g)){preSt.push({side:t.side,i:o,status:`離反 ${+c0.v.toFixed(1)}%`})}}
       if(c0.cost){timed(g,'taken',-c0.cost,1);preSt.push({side:t.side,i,status:`受到傷害 +${Math.round(c0.cost)}%`})}}}
-    if(sk.dmg){
+    const pickD=sk.either?R()<.5:null;   // 二選一戰法：true＝這次打人、false＝這次治療
+    if(sk.dmg&&pickD!==false){
       let nT=sk.n[0]+Math.floor(R()*(sk.n[1]-sk.n[0]+1));if(sk.nAll&&R()<sk.nAll)nT=3;
       if(sk.name==='比翼連理'&&sk===g.skills[0]&&nT<sk.n[1]){const p=GP(g,'安康',5,10);if(p!=null&&R()*50<p)nT++}   // 安康（寧寧）：選中 2 名敵軍的機率 50% → 55~60%
       const dR=sk.dmg+skUp(g,sk);
@@ -905,7 +907,8 @@ export function battle(A,B,R=Math.random){
         tg.push({side:e.side,i:j,status:ap.length?ap.join('、'):'抵抗了「'+ks0.join('、')+'」'});ctl.push(j);
       }
     }
-    if(sk.heal&&sk.healN){const k=sk.healN[0]+Math.floor(R()*(sk.healN[1]-sk.healN[0]+1));
+    if(pickD===true){}
+    else if(sk.heal&&sk.healN){const k=sk.healN[0]+Math.floor(R()*(sk.healN[1]-sk.healN[0]+1));
       for(const j of aliveIdx(t).sort((a,b)=>t.gens[a].troops/t.gens[a].max-t.gens[b].troops/t.gens[b].max).slice(0,k)){const h=healTo(t,j,g,sk.heal,sk.healNoStat?'none':undefined);if(h){tg.push(h);if(g.q==='救援心得'&&j===lowest(t))timed(t.gens[j],'guard',6,1)}}}
     else if(sk.heal&&!(sk.healIfLowest&&lowest(t)!==i)){
       const j=sk.healSelf?i:lowest(t),h=healTo(t,j,g,sk.heal+(sk.name==='疾風迅雷'&&sk===g.skills[0]?(GP(g,'電閃',5,25)||0)/100*.5:0),sk.healNoStat?'none':undefined);   // 電閃（雷切，立花誾千代）：疾風迅雷治療率 +5~25%（目標已麻痺才治療，約一半）
