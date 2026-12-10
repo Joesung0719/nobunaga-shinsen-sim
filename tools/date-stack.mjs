@@ -23,5 +23,5 @@ function run(third,{boss=true,second='龍騎兵',wz=null}={}){
 }
 const list=process.argv[3]?process.argv[3].split(','):['攻其不備','亂世戰華','岐阜侍從','瞬息萬變','奇策縱橫','鐵炮猛擊','七十二欺計','誘敵深入','文武雙全',null];
 const MODES={'智略高(全點智略 238/368)':null,'智略略高(225/235)':[225,235],'武勇略高(235/225)':[235,225]};
-for(const[mn,wz]of Object.entries(MODES)){console.log('\n== 政宗 '+mn+' ==\n第三戰法\t疊滿率\t平均疊滿回合\t大將技觸發\t平均層數\t風采用掉\t勝率\t疊滿回合分布');
+for(const[mn,wz]of Object.entries(MODES).filter(([k])=>!process.env.MODE||k.startsWith(process.env.MODE))){console.log('\n== 政宗 '+mn+' ==\n第三戰法\t疊滿率\t平均疊滿回合\t大將技觸發\t平均層數\t風采用掉\t勝率\t疊滿回合分布');
 for(const x of list){const o=run(x,{wz});console.log([o.third,(o.full*100).toFixed(1)+'%',o.avgR?.toFixed(1),(o.boss*100).toFixed(1)+'%',o.stacks.toFixed(2),o.used.toFixed(2),(o.win*100).toFixed(0)+'%',JSON.stringify(o.byR)].join('\t'))}}
