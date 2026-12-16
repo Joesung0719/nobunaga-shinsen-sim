@@ -82,6 +82,56 @@ button:active:not(:disabled){transform:translateY(1px)}
   border-radius:999px;padding:4px 13px;cursor:pointer;font-size:14px}
 .enh-bgbar button[aria-pressed="true"]{background:#e3b75a;color:#121010;border-color:#e3b75a;font-weight:700}
 
+/* ===== v4 Q版戰役大改：主角卡／關卡時間軸／軍議／成就／對話演出 ===== */
+.hcard{position:relative;overflow:hidden;border:1px solid rgba(227,183,90,.55)!important;border-radius:16px!important;
+  background:linear-gradient(rgba(16,13,11,.82),rgba(16,13,11,.94)),url('assets/bg/maple.webp') center 30%/cover!important;
+  box-shadow:0 24px 56px rgba(0,0,0,.55),inset 0 1px 0 rgba(246,231,189,.12);padding:20px!important}
+.hcard .fig.big{display:grid;place-items:center;background:radial-gradient(circle at 50% 32%,rgba(227,183,90,.28),rgba(0,0,0,.25) 70%);
+  border:1px solid rgba(227,183,90,.5);border-radius:14px;padding:10px}
+.hcard h3{font-size:1.5rem;letter-spacing:.1em;text-shadow:0 2px 16px rgba(0,0,0,.8)}
+.attr{background:rgba(255,255,255,.045);border:1px solid rgba(227,183,90,.18);border-radius:9px;padding:5px 9px}
+.bar{height:11px!important;border-radius:999px!important;background:rgba(255,255,255,.12)!important}
+.bar i{background:linear-gradient(90deg,#a8792b,#e3b75a,#ffe99a)!important;border-radius:999px}
+.shop{border:1px solid rgba(227,183,90,.32)!important;border-radius:14px!important;
+  background:linear-gradient(160deg,rgba(37,30,24,.96),rgba(22,18,15,.96))!important;box-shadow:0 16px 38px rgba(0,0,0,.42)}
+.shop h3{letter-spacing:.12em}
+.shopRow{border-top:1px solid rgba(227,183,90,.14)!important;padding:7px 2px!important}
+.mate{border-radius:12px!important;background:linear-gradient(170deg,#262019,#171310)!important;transition:transform .18s,border-color .18s,box-shadow .18s}
+.mate:hover{transform:translateY(-3px);border-color:rgba(227,183,90,.7)!important}
+.mate[aria-pressed="true"]{box-shadow:0 0 0 1px #e3b75a,0 10px 24px rgba(227,183,90,.22)!important}
+.teams{display:grid;gap:10px}
+.scard{position:relative;border:1px solid rgba(227,183,90,.3)!important;border-left:5px solid #a8792b!important;border-radius:13px!important;
+  padding:14px 16px!important;background:linear-gradient(120deg,rgba(38,30,22,.97),rgba(20,16,13,.97))!important;
+  transition:transform .18s,box-shadow .18s,border-color .18s}
+.scard:hover{transform:translateX(4px);border-color:rgba(227,183,90,.75)!important;box-shadow:0 14px 32px rgba(0,0,0,.45)}
+.scard[aria-pressed="true"]{border-left-color:#c8442c!important;box-shadow:0 0 0 1px #e3b75a,0 14px 34px rgba(200,68,44,.25)!important}
+.scard b{font-size:1.28rem!important;letter-spacing:.06em}
+.scard .tag{border-radius:999px!important;padding:2px 9px!important;font-weight:700}
+.tactics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:640px){.tactics{grid-template-columns:1fr}}
+.tcard{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:5px;border:1px solid rgba(227,183,90,.35);
+  border-radius:13px;padding:14px;background:linear-gradient(160deg,#2a2118,#171310);transition:all .18s}
+.tcard b{font-family:var(--display,serif);font-size:1.25rem;color:#e3b75a;letter-spacing:.24em}
+.tcard small{color:#cbbd9d;line-height:1.55}
+.tcard:hover{transform:translateY(-2px);border-color:#e3b75a}
+.tcard[aria-pressed="true"]{border-color:#c8442c;box-shadow:0 0 0 1px #c8442c,0 12px 28px rgba(200,68,44,.28);
+  background:linear-gradient(160deg,#3a2018,#1d130e)}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{border:1px solid rgba(227,183,90,.55);border-radius:999px;padding:5px 13px;background:rgba(227,183,90,.1);
+  color:#f6e7bd;font-size:.86rem}
+.bandit{border-radius:14px!important;background:linear-gradient(120deg,#331a14,#1d110d)!important;box-shadow:0 14px 32px rgba(0,0,0,.4)}
+dialog.talk{border:1px solid rgba(227,183,90,.65)!important;border-radius:16px!important;
+  background:linear-gradient(rgba(14,11,10,.9),rgba(14,11,10,.96)),url('assets/bg/snow.webp') center/cover!important;
+  box-shadow:0 30px 70px rgba(0,0,0,.7);padding:16px!important}
+.tk .fig{border:2px solid rgba(227,183,90,.7)!important;border-radius:12px}
+.tk p{font-size:1.08rem!important;line-height:1.75!important}
+.opt{border-radius:11px!important;padding:12px 14px!important;background:rgba(255,255,255,.05)!important;transition:all .16s}
+.opt:hover{transform:translateX(4px);background:rgba(227,183,90,.13)!important}
+.over{background:linear-gradient(rgba(8,6,6,.88),rgba(8,6,6,.96))!important;border-top:2px solid #e3b75a!important;
+  backdrop-filter:blur(8px)}
+.over b{font-size:2rem!important;text-shadow:0 3px 24px rgba(227,183,90,.45)}
+.obj{border:1px solid rgba(227,183,90,.35)!important;border-radius:12px!important;background:rgba(22,18,14,.92)}
+
 /* 組隊頁從戰棋進來編輯時底部有 .slgbar（完成／取消鈕），配樂鈕往上讓開 */
 body:has(.slgbar) #enhBgm{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 64px)}
 @media(max-width:560px){body:has(.slgbar) #enhBgm{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 110px)}}

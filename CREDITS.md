@@ -40,3 +40,7 @@
 - `assets/bgm/opening.mp3`：上述動畫的 AI 配樂（太鼓、三味線、法螺貝與低沉吟唱），加入全站 BGM 輪播。
 - `enhance.css` / `enhance.js`：氛圍背景、紅葉微塵粒子、金箔描邊與全站 BGM 浮動控制（戰棋頁沿用原音訊系統，不重複播放）。
 - `assets/bg/maple.webp`、`rain.webp`、`snow.webp`：AI 生成戰棋戰場背景（紅葉平原／豪雨河川／雪夜城下），2026-12-16。
+- `assets/bg/village.webp`：AI 生成 SRPG 等角像素村莊戰場背景。
+- `assets/bgm/map-ai.mp3`、`battle-ai.mp3`：AI 生成配樂（行軍／戰鬥，各約 60 秒循環），Q版戰棋 `slg/audio.js` 使用；原 CC0 曲仍保留。
+- `slg/chibi.js` 內嵌 24 張 AI 生成像素武將精靈、`slg/iso.js` 內嵌 AI 生成像素地形材質與道具（松樹、櫻花、雪山、帳篷、寺廟、村屋、柵欄）。
+以上皆由 Joe 用 Muse 生成（2026-12-16），Joe 已確認條款可公開使用。
