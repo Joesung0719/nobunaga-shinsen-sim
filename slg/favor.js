@@ -63,7 +63,7 @@ export const favOf=id=>FAVS[id]||null;
 export const spotTile=(id,T,units,hero)=>{
   const H=T.length,W=T[0].length;let s=0;for(const ch of id)s=(s*31+ch.charCodeAt(0))>>>0;
   const near=s%4===0?units.filter(u=>u.side===0&&u!==hero):units.filter(u=>u.side===1);
-  const free=(x,y)=>!units.some(o=>o.x===x&&o.y===y),dh=(x,y)=>Math.abs(x-hero.x)+Math.abs(y-hero.y);
+  const free=(x,y)=>T[y][x]!=='山'&&T[y][x]!=='水'&&!units.some(o=>o.x===x&&o.y===y),dh=(x,y)=>Math.abs(x-hero.x)+Math.abs(y-hero.y); // v13：小屋不能蓋在山上／河裡
   let c=[];
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const d=Math.min(99,...near.map(o=>Math.abs(o.x-x)+Math.abs(o.y-y)));
@@ -76,7 +76,12 @@ export const spotTile=(id,T,units,hero)=>{
 export const farCorner=(T,units,from)=>{
   const H=T.length,W=T[0].length,foes=units.filter(u=>u.side===1&&u.team.gens[0].troops>0);
   const sc=([x,y])=>Math.min(99,...foes.map(o=>Math.abs(o.x-x)+Math.abs(o.y-y)))*100-(from?Math.abs(from.x-x)+Math.abs(from.y-y):0);
-  const[x,y]=[[0,0],[W-1,0],[0,H-1],[W-1,H-1]].sort((a,b)=>sc(b)-sc(a))[0];
+  // v13：角落若是山／水（例如關原四角全是山），改用離該角最近的可通行格，撤退點才走得到
+  const nearPass=([cx,cy])=>{let best=null;for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      if(T[y][x]==='山'||T[y][x]==='水')continue;
+      const d=Math.abs(x-cx)+Math.abs(y-cy);if(!best||d<best[2])best=[x,y,d];}
+    return[best[0],best[1]]};
+  const[x,y]=[[0,0],[W-1,0],[0,H-1],[W-1,H-1]].map(nearPass).sort((a,b)=>sc(b)-sc(a))[0];
   return{x,y};
 };
 // 走到小屋上或旁邊一格就算拜訪

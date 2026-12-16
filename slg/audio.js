@@ -58,7 +58,7 @@ function sample(group,vol=.8,t=ctx.currentTime){
 }
 // ---- 錄音配樂（CC0，OpenGameArt，見 assets/bgm 與 CREDITS.md）----
 // 標題／地圖／戰鬥用錄音循環，載入失敗或關掉「錄音配樂」就用下面的合成曲。勝負短曲仍是合成。
-const TRACKS={title:'title.mp3',map:'map.mp3',battle:'battle.mp3'};
+const TRACKS={title:'opening.mp3',map:'map-ai.mp3',battle:'battle-ai.mp3'}; // v7 AI 配樂：出陣吟唱／行軍／戰鬥
 const TB={};let tNode=null,tName=null;
 function loadTrack(n){
   if(TB[n]!==undefined)return;TB[n]=null;

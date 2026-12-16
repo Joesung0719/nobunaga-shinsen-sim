@@ -1,19 +1,19 @@
 // 真戰 Q版戰棋：設定 → 地圖（每格一支部隊）→ 接觸時 8 回合自動戰鬥（engine.js）並播放。
 import {battle,parseSkill,statsAt,innateOf,fullRedStats,bestArm,K,COUNTER,ST4} from './engine.js?v=70';
-import {chibi,SIDE_COL,setSpec} from './chibi.js?v=44';
+import {chibi,SIDE_COL,setSpec} from './chibi.js?v=47';
 import {ATTRS,ATTR_NAME,ATTR_HINT,ARMS as HARMS,COLORS,CHAIN,MAXLV,expNeed,stageExp,routExp,enemyLv,newHero,addExp,heroStats,heroTroops,charmDmg,heroSpec,SCENES,generic,SHOP,ensureHero,price,gearMul,stageSilver,banditScenario,banditSilver,banditExp,STARTERS,JOIN,RECRUIT,recruitPrice,PARTY_MAX} from './campaign.js?v=44';
-import {FAV_NEED,FAVS,spotTile,dirText,atSpot,farCorner} from './favor.js?v=44';
-import {isoGeom} from './iso.js?v=44';
-import {createPhaserBoard,createBattleStage,setPerf,isLight} from './board-phaser.js?v=44';
+import {FAV_NEED,FAVS,spotTile,dirText,atSpot,farCorner} from './favor.js?v=45';
+import {isoGeom,heightAt} from './iso.js?v=47';
+import {createPhaserBoard,createBattleStage,setPerf,isLight} from './board-phaser.js?v=47';
 import {compile as bgCompile,summary as bgSummary} from './bingaku.js?v=45';
-import {SCENARIOS} from './scenarios.js?v=44';
-import {play,sfx,unlock,setAudio,audioSettings} from './audio.js?v=44';
+import {SCENARIOS} from './scenarios.js?v=47';
+import {play,sfx,unlock,setAudio,audioSettings} from './audio.js?v=47';
 
 // 網站剛更新時，瀏覽器可能拿到舊的 slg.html 配新的 js（或反過來），版面會整個跑掉。
 // 兩邊各記一個版本號，不一致就強制重新載入。每次改動 slg/ 或 slg.html 都要把版本號一起加 1：
 // slg.html 的 --slg-ver 與 script 的 ?v=、這裡的 VER、以及 game.js／engine.js 的 import 網址 ?v=。
 // 網址帶版本號，新頁面一定抓到新程式，不會配到瀏覽器快取裡的舊 js。
-const VER='31';
+const VER='32';
 if(getComputedStyle(document.documentElement).getPropertyValue('--slg-ver').replace(/['"\s]/g,'')!==VER){
   let n=0;try{n=+sessionStorage.getItem('slg-reload')||0;sessionStorage.setItem('slg-reload',n+1)}catch{}
   if(n<2){location.reload();await new Promise(()=>{})}
@@ -194,6 +194,14 @@ function showSkill(n){
 }
 // ---- 戰役畫面：建立角色／角色卡與配點／關卡列表 ----
 const campIdx=()=>{const h=SET.hero;return Math.max(0,Math.min(SET.campSel??h.stage,h.stage,CHAIN.length-1))};
+// v4 戰前軍議：出陣前選一種戰術，整場生效（buffs 機制）
+const TACTICS=[
+ ['assault','強襲','前 3 天全軍傷害 +12%，搶先擊破目標',[{side:0,dmg:1.12,days:[1,3]}]],
+ ['guard','堅守','敵軍整場傷害 −10%，適合撐天數／撤退關',[{side:1,dmg:.9,days:[1,99]}]],
+ ['ambush','奇襲','第 1 天全軍傷害 +20%，一擊定江山',[{side:0,dmg:1.2,days:[1,1]}]],
+];
+const BADGES={speed:'疾風・半程內取勝',flawless:'無損・我方無一隊潰走',srank:'名將・拿下 S 評價',streak3:'連勝・三連勝達成',bandit:'討伐・擊退盜賊'};
+const award=(h,sub,...keys)=>{h.badges??=[];for(const k of keys)if(!h.badges.includes(k)){h.badges.push(k);sub.push(`🏅 成就解鎖：${BADGES[k]}`)}};
 function campStageId(){const h=SET.hero,i=campIdx(),ids=CHAIN[i].ids;return ids.length>1?(h.pick[i]&&ids.includes(h.pick[i])?h.pick[i]:ids[0]):ids[0]}
 const NEWH={name:'',arm:'騎',color:COLORS[0][0],lean:'武',party:['織田信雄','筒井順慶']};
 const starsOf=n=>'★'.repeat(ROSTER.get(n)?.r||3);
@@ -301,6 +309,9 @@ function renderCamp(){
         b.onclick=()=>{if(h.silver<p)return;h.silver-=p;h.shop[it.k]++;save();sfx('select');renderCamp()};
         return el('div',{class:'shopRow'},el('b',{},it.n),el('span',{class:'muted'},`Lv${lv}/${it.max}`),el('small',{class:'muted'},it.fx),
           h.sale===it.k&&!maxed?el('span',{class:'tag'},'特價 7 折'):el('span'),b)})),
+    el('div',{class:'shop tactic'},el('h3',{},'戰前軍議',el('small',{class:'muted'},`　出陣前選一種戰術${h.streak?`・目前 ${h.streak} 連勝，士氣傷害 +${Math.min(6,h.streak*2)}%`:''}`)),
+      el('div',{class:'tactics'},...TACTICS.map(([k,n,d])=>{const b=el('button',{type:'button',class:'tcard','aria-pressed':String((SET.tactic||'assault')===k)},el('b',{},n),el('small',{},d));b.onclick=()=>{SET.tactic=k;save();renderCamp()};return b}))),
+    (h.badges?.length)?el('div',{class:'shop'},el('h3',{},'成就',el('small',{class:'muted'},`　${h.badges.length} / ${Object.keys(BADGES).length}`)),el('div',{class:'badges'},...h.badges.map(k=>el('span',{class:'badge'},'🏅 '+BADGES[k])))):'',
     done?el('p',{class:'ok'},'戰役通關！你見證了戰國的終結、江戶時代的開始。可以回頭重打舊關，賺銀買裝備。'):'',
     el('div',{class:'teams',style:'margin-top:12px'},...stages));
 }
@@ -344,8 +355,21 @@ function renderSetup(){
 
 // ---- map ----
 let G=null;
-// 遊戲內地形不擋路也沒有攻防加成（Joe），目前地形只是裝飾；之後有數值（例如火炬）再加移動耗費
-const TER={平:{c:1},林:{c:1},山:{c:1},水:{c:1},橋:{c:1},城:{c:1},寺:{c:1},柵:{c:1},田:{c:1},村:{c:1}};
+// v11 地形高低差與障礙：山水擋路、高處攻擊有加成（見 dmgMul）
+const TER={平:{c:1},林:{c:2},山:{c:99},水:{c:99},橋:{c:1},城:{c:1},寺:{c:2},柵:{c:2},田:{c:1},村:{c:1}}; // v11 障礙：山與水不可通行（走橋），林／寺／柵移動耗費 2
+// v13：舊劇本有些部隊原本就站在河／山上（地形以前只是裝飾）。出生、增援、主角、斷後援軍一律改放最近的可通行空格，
+// 不然守軍會整場泡在河裡、站在山上還吃高處加成。tie-break：距離近優先，其次橋／平地優先於林／寺／柵。
+const passable=(T,x,y)=>x>=0&&y>=0&&y<T.length&&x<T[0].length&&TER[T[y][x]].c<99;
+function nearestFree(T,x,y,occupied){
+  if(passable(T,x,y)&&!occupied(x,y))return[x,y];
+  let best=null;
+  for(let yy=0;yy<T.length;yy++)for(let xx=0;xx<T[0].length;xx++){
+    if(!passable(T,xx,yy)||occupied(xx,yy))continue;
+    const d=Math.abs(xx-x)+Math.abs(yy-y),score=d*10+TER[T[yy][xx]].c;
+    if(!best||score<best[2])best=[xx,yy,score];
+  }
+  return best?[best[0],best[1]]:[x,y];
+}
 function genMap(mode){
   for(let tries=0;tries<200;tries++){
     const T=Array.from({length:H},()=>Array(W).fill('平'));
@@ -387,9 +411,7 @@ async function runEvents(on){
     G.fired.add(id);
     if(ev.log)addLog(ev.log);
     for(const d of ev.spawn||[]){
-      const free=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&!unitAt(x,y);
-      let[x,y]=[d.x,d.y];
-      if(!free(x,y)){const c=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1],[2,0],[-2,0],[0,2],[0,-2]].map(([a,b])=>[d.x+a,d.y+b]).find(([a,b])=>free(a,b));if(c)[x,y]=c}
+      const[x,y]=nearestFree(G.T,d.x,d.y,(a,b)=>!!unitAt(a,b));
       G.units.push({...mkUnit({...d,x,y},Math.max(...G.units.map(u=>u.id))+1),acted:false,moved:false});
     }
     for(const[k,v]of Object.entries(ev.ai||{}))for(const u of G.units)if(u.key===k&&alive(u)){Object.assign(u,v);if(u.ai==='guard'&&!u.anchor)u.anchor=[u.x,u.y]}
@@ -424,19 +446,24 @@ function startStory(scId,bandit){
   }
   const T=sc.map.map(r=>[...r]);H=T.length;W=T[0].length;
   const carries=(sc.carry||[]).filter(carryOk);
-  const units=sc.units.map(u=>{let t=u.t;for(const c of carries)if(c.troops&&u.side===c.troops.side&&(!c.troops.keys||c.troops.keys.includes(u.key)))t=Math.round(t*(1+c.troops.pct));return mkUnit({...u,t},id++)});
+  const placed=[];
+  const units=sc.units.map(u=>{let t=u.t;for(const c of carries)if(c.troops&&u.side===c.troops.side&&(!c.troops.keys||c.troops.keys.includes(u.key)))t=Math.round(t*(1+c.troops.pct));
+    const[x,y]=nearestFree(T,u.x,u.y,(a,b)=>placed.some(o=>o[0]===a&&o[1]===b));placed.push([x,y]);
+    const anchor=u.anchor?nearestFree(T,u.anchor[0],u.anchor[1],()=>false):u.anchor;
+    return mkUnit({...u,t,x,y,anchor},id++)});
   if(hero){   // 主角當作額外一隊，放在大將旁邊的空格
     const base=units.find(u=>u.side===0&&u.lord)||units.find(u=>u.side===0)||{x:3,y:8};
-    const free=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&!units.some(o=>o.x===x&&o.y===y);
-    const spot=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[2,0],[-2,0],[0,2]].map(([a,b])=>[base.x+a,base.y+b]).find(([a,b])=>free(a,b))||[base.x,base.y];
+    const free=(x,y)=>passable(T,x,y)&&!units.some(o=>o.x===x&&o.y===y);
+    const spot=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[2,0],[-2,0],[0,2]].map(([a,b])=>[base.x+a,base.y+b]).find(([a,b])=>free(a,b))
+      ||nearestFree(T,base.x,base.y,(a,b)=>units.some(o=>o.x===a&&o.y===b));
     units.push(mkHero(hero,id++,spot[0],spot[1],sc.heroLord));
   }
-  G={T,units,ret:null,buffs:carries.filter(c=>c.buff).map(c=>c.buff),fired:new Set(),day:1,phase:0,sel:null,mode:'story',sc,foe:'ai',over:null,busy:false,log:[],
+  G={T,units,ret:null,buffs:[...carries.filter(c=>c.buff).map(c=>c.buff),...(hero?[...(TACTICS.find(t=>t[0]===(SET.tactic||'assault'))?.[3]||[]),...(hero.streak?[{side:0,dmg:1+Math.min(.06,.02*hero.streak),days:[1,99]}]:[])]:[])],fired:new Set(),day:1,phase:0,sel:null,mode:'story',sc,foe:'ai',over:null,busy:false,log:[],
     camp:hero?{h:hero,i:ci,lvA:hero.lv,lvB:CAMP.lvB,bandit:!!bandit}:null,
     st:{killDay:0,killRain:false,finisher:null,routed:[],foeRouted:[],hitBy:{},said:new Set()},gid:Date.now()};play('map');
   $('setup').hidden=true;$('game').hidden=false;
   addLog(`${hero?(bandit?'關間・':`戰役第 ${ci+1} 關・`):''}${bandit?'':'劇本'}「${sc.name}」：${sc.brief}`);
-  if(hero)addLog(`${hero.name} Lv${hero.lv} 出陣（我方名將 Lv${hero.lv}，敵軍 Lv${CAMP.lvB}）`);
+  if(hero)addLog(`${hero.name} Lv${hero.lv} 出陣（我方名將 Lv${hero.lv}，敵軍 Lv${CAMP.lvB}）・戰術「${TACTICS.find(t=>t[0]===(SET.tactic||'assault'))?.[1]}」${hero.streak?`・${hero.streak} 連勝士氣 +${Math.min(6,hero.streak*2)}%`:''}`);
   for(const c of carries)addLog(`戰役加成（${scName(c.from)}）：${c.text}`);
   if(sc.retreat){const lu=G.units.find(u=>u.side===0&&u.lord);G.ret={...sc.retreat,...(sc.retreat.auto?farCorner(T,G.units,lu):{})}}
   renderObj();renderBoard();
@@ -542,6 +569,17 @@ function reach(u){   // tiles u can move to this turn: Map "x,y" → cost
   for(const k of[...out.keys()]){const[x,y]=k.split(',').map(Number);const o=unitAt(x,y);if(o&&o!==u)out.delete(k)}
   return out;
 }
+// 全地圖路徑距離（Dijkstra，含地形耗費與障礙）：AI 繞山過橋靠這個，不用直線距離
+function pathField(goal){
+  const out=new Map([[goal.x+','+goal.y,0]]),q=[[goal.x,goal.y,0]];
+  while(q.length){q.sort((a,b)=>a[2]-b[2]);const[x,y,c]=q.shift();
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;
+      const nc=c+TER[G.T[ny][nx]].c;if(nc>=99)continue;
+      const k=nx+','+ny;if(out.has(k)&&out.get(k)<=nc)continue;
+      out.set(k,nc);q.push([nx,ny,nc]);}}
+  return out;
+}
 const targets=(u,from=u)=>G.units.filter(o=>alive(o)&&o.side!==u.side&&dist(from,o)<=rg(u));
 const ctrl=()=>G.mode==='pvp'&&G.foe==='2p'?G.phase:0;
 const aiPhase=()=>G.phase===1&&(G.mode==='story'||G.mode==='pvp'&&G.foe==='ai'||G.garAi);
@@ -625,9 +663,11 @@ function favEnd(win,lines,sub){
   save();
 }
 // 攻方這一擊的傷害倍率：魅力光環 × 豪雨奇襲 × 劇本事件加成
-function dmgMul(a){
+function dmgMul(a,d){
   const charm=G.camp&&a.side===0&&G.units.some(u=>u.hero&&alive(u))?charmDmg(G.camp.h):1;
-  return charm*(raining()&&a.side===0?G.sc.surprise:1)*(G.buffs||[]).filter(b=>b.side===a.side&&G.day>=b.days[0]&&G.day<=b.days[1]&&(!b.arm||b.arm===a.team.arm)).reduce((m,b)=>m*b.dmg,1);
+  // 高處優勢（v13 改相對高度）：比守方每高 1 級 +4%、每低 1 級 -4%，上下限 ±12%。同高度不加成。
+  const hAdv=G.T&&d?1+Math.max(-3,Math.min(3,heightAt(G.T,a.x,a.y)-heightAt(G.T,d.x,d.y)))*.04:1;
+  return charm*hAdv*(raining()&&a.side===0?G.sc.surprise:1)*(G.buffs||[]).filter(b=>b.side===a.side&&G.day>=b.days[0]&&G.day<=b.days[1]&&(!b.arm||b.arm===a.team.arm)).reduce((m,b)=>m*b.dmg,1);
 }
 // 火炬（九州爭霸這季才有，Joe 2026-11-20）：打地、打人時我方一律算在火炬視野內，造成傷害 +3%、受到傷害 −3%。戰役劇本不套用。
 const torchOn=t=>t.side===0&&(G.mode==='land'||G.mode==='pvp');
@@ -635,7 +675,7 @@ const modsOf=(t,mul=1)=>{const o={};if(mul!==1)o.dmg=mul;if(torchOn(t)){o.dmg=(o
 async function fight(a,d){
   const was=G.busy;G.busy=true;G.sel=null;
   d.team.terrain=G.T[d.y][d.x]==='城'?'城':G.T[d.y][d.x];
-  const mul=dmgMul(a);
+  const mul=dmgMul(a,d);
   a.team.mods=modsOf(a.team,mul);d.team.mods=modsOf(d.team);
   const before=[a.team.gens.map(g=>g.troops),d.team.gens.map(g=>g.troops)];
   const r=battle(a.team,d.team);
@@ -684,8 +724,7 @@ function rescueCheck(){
   G.rescued=true;
   for(const g of lord.team.gens)g.troops=Math.max(g.troops,Math.round(g.max*.5));
   G.buffs.push({side:1,dmg:.7,days:[G.day,99]});   // 斷後拖住追兵：敵軍之後的傷害 ×0.7
-  const free=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&!unitAt(x,y);
-  const c=[[0,1],[1,0],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[0,2],[2,0],[-2,0]].map(([a,b])=>[lord.x+a,lord.y+b]).find(([x,y])=>free(x,y));
+  const c=nearestFree(G.T,lord.x,lord.y,(x,y)=>!!unitAt(x,y)||(x===lord.x&&y===lord.y));
   if(c)G.units.push({...mkUnit({side:0,key:'rescue',x:c[0],y:c[1],arm:'槍',t:Math.round(lord.team.gens[0].max*.8),gens:[fv.n,'槍足輕','弓足輕']},Math.max(...G.units.map(u=>u.id))+1),acted:true,moved:true});
   G.ret={...farCorner(G.T,G.units,lord),from:G.day,name:'撤退路線',rescue:true};
   addLog(`${fv.n} 前來斷後！${lordNm()}隊恢復到五成兵力，追兵的傷害 ×0.7。撤到地圖角落的旗子，就能敗走撤退。`);
@@ -712,6 +751,7 @@ function checkOver(){
       G.over=G.rescued?`${sc.name}：敗走撤退成功（評價 C）`:`${sc.name}：勝利！${rk?`評價 ${rk.rank}「${rk.title}」`:''}`;
       sub=[`第 ${G.day} 天取勝・隱藏條件 ${n}/${got.length}`,...got.map(({h,ok})=>`${ok?'✓':'✗'} ${h.name}：${h.desc}`)];
       lines=[...sc.talk.win,...(rk?.ending||[])];
+      if(G.camp){const h=G.camp.h;h.streak=(h.streak||0)+1;if(h.streak>=2)sub.push(`🔥 ${h.streak} 連勝！下一場士氣傷害 +${Math.min(6,h.streak*2)}%`);award(h,sub,...[h.streak>=3?'streak3':null,G.day<=Math.ceil(sc.days/2)?'speed':null,!G.units.some(u=>u.side===0&&!alive(u))?'flawless':null,rank==='S'?'srank':null,G.camp.bandit?'bandit':null].filter(Boolean));save()}
       if(G.camp?.bandit){   // 盜賊小戰：固定經驗與銀，不推進關卡
         const{h,i}=G.camp,lv0=h.lv,up=addExp(h,banditExp(i)),sv=banditSilver(i);h.silver+=sv;h.bandit=null;save();
         G.over=`盜賊討伐：勝利！`;sub=[`第 ${G.day} 天取勝`,`戰役：獲得經驗 ${banditExp(i)}、${fmt(sv)} 銀${up?`，Lv${lv0} → Lv${h.lv}，自由點數 +${up}`:''}`];
@@ -740,6 +780,7 @@ function checkOver(){
     }else{
       G.over=`${sc.name}：敗北（${lordDown?(sc.lordName||'總大將')+'隊潰走':timeUp?`${sc.days} 天內沒有擊破目標`:'全軍潰走'}）`;
       lines=[...((lordDown?sc.talk.loseLord:timeUp?sc.talk.loseTime:null)||sc.talk.lose||[])];
+      if(G.camp){G.camp.h.streak=0;save()}
       if(G.camp&&!G.camp.bandit)favEnd(false,lines,sub);
     }
     addLog(G.over);sub.slice(1).forEach(x=>addLog(x));play(win?'win':'lose');
@@ -799,8 +840,8 @@ async function aiTurn(){
     // no target: walk toward the nearest enemy
     if(stay||u.ai==='guard'){u.acted=true;continue}
     const foes=G.units.filter(o=>o.side===0&&alive(o));if(!foes.length)break;
-    let bk=null;
-    for(const k of R.keys()){const[x,y]=k.split(',').map(Number);const d=Math.min(...foes.map(o=>dist({x,y},o)));if(!bk||d<bk.d)bk={x,y,d}}
+    let bk=null;const fields=foes.map(o=>pathField(o));
+    for(const k of R.keys()){const[x,y]=k.split(',').map(Number);const d=Math.min(...fields.map(f=>f.get(k)??999));if(!bk||d<bk.d)bk={x,y,d}}
     u.x=bk.x;u.y=bk.y;u.acted=true;renderBoard();
   }
   G.busy=false;renderBoard();
@@ -812,7 +853,7 @@ async function aiTurn(){
 let autoRun=false;
 const cloneT=t=>({...t,gens:t.gens.map(g=>({...g,st:{...g.st}}))});
 function evalAtk(a,d){
-  let s=0;const N=3,mul=dmgMul(a);
+  let s=0;const N=3,mul=dmgMul(a,d);
   for(let k=0;k<N;k++){const A=cloneT(a.team),B=cloneT(d.team);A.mods=modsOf(a.team,mul);B.mods=modsOf(d.team);
     const b0=total(B),a0=total(A);battle(A,B);
     let v=(b0-total(B))-(a0-total(A))*(a.lord?1.6:1.1);
@@ -841,13 +882,13 @@ async function autoUnit(u){
   const foes=G.units.filter(o=>o.side!==u.side&&alive(o));
   if(!foes.length){u.acted=true;return}
   const sc=G.mode==='story'?G.sc:null,ret=G.ret,lordU=G.units.find(o=>o.lord&&o.side===u.side&&alive(o));
-  const goal=foes.find(o=>o.target)||[...foes].sort((a,b)=>dist(a,u)-dist(b,u))[0];
+  const goal=foes.find(o=>o.target)||[...foes].sort((a,b)=>dist(a,u)-dist(b,u))[0];u._pf=null;
   let bk=null;
   for(const[x,y]of tiles){let d;
-    if(u.lord&&ret)d=threatAt(x,y,u.side)*(G.day>=ret.from?20:100)+dist({x,y},ret)*(G.day>=ret.from?10:1);
-    else if(u.lord)d=threatAt(x,y,u.side)*100+(sc?.survive?-Math.min(...foes.map(o=>dist({x,y},o))):dist({x,y},goal));
+    if(u.lord&&ret)d=threatAt(x,y,u.side)*(G.day>=ret.from?20:100)+((u._pf??=pathField(ret)).get(x+','+y)??999)*(G.day>=ret.from?10:1);
+    else if(u.lord)d=threatAt(x,y,u.side)*100+(sc?.survive?-Math.min(...foes.map(o=>dist({x,y},o))):((u._pf??=pathField(goal)).get(x+','+y)??999));
     else if(sc?.survive&&lordU){const near=[...foes].sort((a,b)=>dist(a,lordU)-dist(b,lordU))[0];d=dist({x,y},near)+dist({x,y},lordU)*.5}
-    else d=dist({x,y},goal);
+    else d=(u._pf??=pathField(goal)).get(x+','+y)??999;
     if(!bk||d<bk.d)bk={x,y,d}}
   await moveTo(bk.x,bk.y);u.acted=true;
   if(u.lord&&ret)checkOver();
@@ -941,7 +982,8 @@ async function playBattle(a,d,before,r){
   for(const e of r.log){
     if(e.type==='round'){rd.textContent=`第 ${e.round} 回合`;lg(`— 第 ${e.round} 回合 —`);if(!skip){if(speed<4)bigRound(e.round);await sleep(ms()*(speed<4?1.2:.6))}continue}
     if(e.type==='end')break;
-    const who=e.side!=null?nm(e.side,e.i):'';
+    if(e.type==='info'){lg(e.text);continue}   // 開場資訊（兵種相剋／兵種技／陣型）沒有 i，不能查武將名
+    const who=e.side!=null&&e.i!=null?nm(e.side,e.i):'';
     if(e.type==='stun'){float(e.side,e.i,e.why,'st');lg(`${who} ${e.why}，無法行動`);if(!skip){speak(e.side,e.i,`${who} ${e.why}，無法行動！`);sfx('stun')}}
     if(e.type==='prep'){setBanner(`【${e.skill}】準備中`,'#555555');lg(`${who} 準備【${e.skill}】`);if(!skip)speak(e.side,e.i,`${who} 正在準備【${e.skill}】……`)}
     if(e.type==='atk'||e.type==='skill'){
@@ -999,7 +1041,7 @@ function overButtons(win){   // 戰役：勝利後只留「回戰役畫面」（
 $('again').onclick=()=>{$('over').hidden=true;startGame()};
 $('toSetup').onclick=()=>{$('over').hidden=true;G=null;play('title');$('game').hidden=true;$('setup').hidden=false;renderSetup()};
 $('skDlg').addEventListener('click',e=>{if(e.target===$('skDlg'))$('skDlg').close()});
-$('formula').textContent=`傷害 = √兵力 × ${K.base} × 傷害率 × (1 + (攻方屬性 − 守方屬性) ÷ ${K.statDiv})，兵刃用武勇對統率、謀略用智略對智略；兵種相剋（騎兵剋弓兵、弓兵剋鐵炮、鐵炮剋足輕、足輕剋騎兵；器械被其他兵種剋制）兵刃傷害 ×${K.counter[0]}／×${K.counter[1]}；士氣低於 100 時傷害 −0.7%／點；地形不影響傷害。`;
+$('formula').textContent=`傷害 = √兵力 × ${K.base} × 傷害率 × (1 + (攻方屬性 − 守方屬性) ÷ ${K.statDiv})，兵刃用武勇對統率、謀略用智略對智略；兵種相剋（騎兵剋弓兵、弓兵剋鐵炮、鐵炮剋足輕、足輕剋騎兵；器械被其他兵種剋制）兵刃傷害 ×${K.counter[0]}／×${K.counter[1]}；士氣低於 100 時傷害 −0.7%／點；山與水不可通行（過河走橋），林／寺／馬防柵移動耗費 2；攻方比守方每高 1 級傷害 +4%、每低 1 級 −4%（上限 ±12%）。`;
 renderSetup();
 document.documentElement.dataset.slgReady='1';
 // 除錯／自動測試用（網址加 ?debug 才開）

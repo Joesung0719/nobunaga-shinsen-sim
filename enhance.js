@@ -227,7 +227,7 @@
 /* 戰棋背景切換（v3）：紅葉平原／豪雨河川／雪夜城下／無背景，記憶選擇 */
 (() => {
   if (document.currentScript?.dataset.page !== 'slg') return;
-  const BGS = [['maple','紅葉平原'],['rain','豪雨河川'],['snow','雪夜城下'],['none','無背景']];
+  const BGS = [['village','SRPG村莊'],['maple','紅葉平原'],['rain','豪雨河川'],['snow','雪夜城下'],['none','無背景']];
   let cur = 'maple';
   try { cur = localStorage.getItem('enhBoardBg') || 'maple'; } catch (e) {}
   const apply = () => {
