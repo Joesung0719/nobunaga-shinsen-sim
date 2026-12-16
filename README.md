@@ -143,3 +143,15 @@ python3 -m http.server 8000
 - `recommend.html`：挑目標土地與總 Cost（15～20 可調），可「AI 一鍵組隊」、編輯隊伍並直接模擬打守軍（原打地模擬併入）；推薦戰法附理由。
 - `slg/teamlib.js`：戰法「數量」規則（全帳號庫存：百煉成鋼、奮鬥 2、B 級 3、其餘 1，跨隊扣數）與推薦戰法評分。
 - `tools/skill-power.mjs` → `skillpower.json`；`tools/mine-reports.py` → `field.json`（戰報彙總，不含玩家名）；`tools/recommend.mjs` → `recommend.json`。重跑順序：skill-power → mine-reports → recommend。
+
+## 2026-12-16 畫面與配樂加強
+- 新增 `enhance.css`、`enhance.js` 並注入四頁（登用／戰棋／組隊／武將）：氛圍漸層背景、紅葉金塵粒子、標題金箔底線、按鈕光澤與捲軸美化，尊重 `prefers-reduced-motion`。
+- 登用頁新增 AI 戰國水墨開場動畫橫幅（`assets/video/opening-web.mp4`，靜音循環、畫捲展開）。
+- 登用／組隊／武將頁新增全站 BGM 浮動控制（右下角）：出陣吟唱（新，`assets/bgm/opening.mp3`）／標題／地圖／戰鬥四首輪播，淡入淡出、循環交叉淡化、音量與曲目記憶；Q版戰棋沿用 `slg/audio.js` 原系統，不雙重播放。
+
+## 2026-12-16 畫面與配樂加強 v2
+- BGM 改為預設「自動」依頁面選曲（登用=出陣吟唱、組隊=地圖、武將=標題）；按 ⏭ 改手動，右下角「自動／手動」鈕可切回。上一頁在播時，換頁後第一次點擊會自動續播。
+- 登用抽到 5★ 卡片翻開時新增演出：金箔紅葉爆發、「名將登用」橫幅與太鼓銅鑼聲（合成音，不動抽卡邏輯；尊重 reduced-motion）。
+- 開場動畫改用壓縮版 `assets/video/opening-web.mp4`（960×540、約 0.84MB），手機載入更快。
+- v3：Q版戰棋戰場新增三張 AI 水墨背景（紅葉平原／豪雨河川／雪夜城下，可切換或關閉，記憶選擇），疊在 Phaser 透明畫布下、中央壓暗保單位可讀。
+- 修正：`enhance.css` 的頁面淡入動畫原本帶 `transform`，會讓 body 變成固定定位元素的參考框，導致配樂浮鈕、組隊頁底部按鈕列、戰棋結算畫面跑到頁面最底；改為只淡入透明度。

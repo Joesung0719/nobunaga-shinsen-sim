@@ -34,3 +34,9 @@
 | freesound（https://freesound.org，授權篩選 Creative Commons 0） | 太鼓、尺八、箏、法螺貝、刀劍、鐵炮 | 只挑 CC0 | 下載要登入，只能手動下載 |
 | incompetech（Kevin MacLeod） | 背景音樂 | CC BY 4.0（不是 CC0） | 必須在頁面標示作者與授權 |
 | 魔王魂、効果音ラボ、DOVA-SYNDROME（日本免費素材站） | 和風 BGM 與音效，品質高 | 各站自訂規約（不是 CC0） | 可用在作品裡，但多半禁止把原始檔當素材再散布；公開 repo 能直接下載原始檔，放之前要逐站讀規約 |
+
+## 2026-12-16 畫面與配樂加強
+- `assets/video/opening-web.mp4`：AI 生成的戰國水墨開場動畫（登用頁橫幅，靜音循環）。
+- `assets/bgm/opening.mp3`：上述動畫的 AI 配樂（太鼓、三味線、法螺貝與低沉吟唱），加入全站 BGM 輪播。
+- `enhance.css` / `enhance.js`：氛圍背景、紅葉微塵粒子、金箔描邊與全站 BGM 浮動控制（戰棋頁沿用原音訊系統，不重複播放）。
+- `assets/bg/maple.webp`、`rain.webp`、`snow.webp`：AI 生成戰棋戰場背景（紅葉平原／豪雨河川／雪夜城下），2026-12-16。
