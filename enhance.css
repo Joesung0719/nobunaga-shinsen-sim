@@ -1,0 +1,87 @@
+/* enhance.css — 畫面加強層（2026-12-16）：氛圍背景、紅葉微塵、金箔描邊、按鈕光澤。
+   只疊加視覺，不改版面結構；尊重 prefers-reduced-motion。 */
+body{
+  background:
+    radial-gradient(1100px 520px at 85% -10%, rgba(200,68,44,.14), transparent 60%),
+    radial-gradient(900px 480px at 8% -6%, rgba(227,183,90,.10), transparent 55%),
+    radial-gradient(ellipse 120% 80% at 50% 0%, #1c1713 0%, #121010 55%, #0b0908 100%) !important;
+  background-attachment:fixed;
+  animation:enhFade .7s ease both;
+}
+@keyframes enhFade{from{opacity:0}to{opacity:1}}
+#enhParticles{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:.8}
+.wrap,header.top,main{position:relative;z-index:2}
+header.top h1{
+  text-shadow:0 2px 22px rgba(227,183,90,.35),0 4px 14px rgba(0,0,0,.7);
+  letter-spacing:.12em;
+}
+header.top h1::after{
+  content:"";display:block;height:2px;margin-top:6px;border-radius:2px;
+  background:linear-gradient(90deg,var(--gold,#e3b75a),rgba(200,68,44,.7),transparent);
+}
+nav.site a{transition:all .2s;backdrop-filter:blur(6px)}
+nav.site a:hover{border-color:var(--gold,#e3b75a);color:var(--paper,#efe3c8);transform:translateY(-1px)}
+.card,.panel,section.card{
+  box-shadow:0 18px 44px rgba(0,0,0,.45),inset 0 1px 0 rgba(246,231,189,.07);
+}
+button{transition:filter .18s,transform .18s,box-shadow .18s}
+button:hover:not(:disabled){filter:brightness(1.09)}
+button:active:not(:disabled){transform:translateY(1px)}
+.chip:hover{border-color:var(--gold,#e3b75a)}
+::selection{background:rgba(227,183,90,.35)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#4a3b28;border-radius:6px;border:2px solid #121010}
+::-webkit-scrollbar-track{background:#171310}
+/* 開場動畫橫幅（登用頁） */
+.enh-hero{position:relative;overflow:hidden;border-radius:12px;border:1px solid rgba(227,183,90,.45);
+  box-shadow:0 24px 56px rgba(0,0,0,.55)}
+.enh-hero video{display:block;width:100%;height:clamp(220px,42vh,420px);object-fit:cover;
+  animation:enhOpen 2.6s cubic-bezier(.22,.61,.36,1) both}
+@keyframes enhOpen{from{clip-path:inset(0 50% 0 50%);filter:blur(6px) brightness(1.2)}to{clip-path:inset(0 0 0 0);filter:none}}
+.enh-hero::after{content:"";position:absolute;inset:auto 0 0;height:110px;
+  background:linear-gradient(rgba(18,16,16,0),rgba(18,16,16,.92));pointer-events:none}
+.enh-hero .cap{position:absolute;left:20px;bottom:16px;z-index:2;font-family:var(--display,serif);
+  font-weight:900;letter-spacing:.22em;font-size:clamp(20px,3.4vw,34px);color:#f6e7bd;
+  text-shadow:0 2px 20px rgba(0,0,0,.8)}
+.enh-hero .cap small{display:block;font-size:13px;letter-spacing:.34em;color:#e8d9b0;font-weight:500;margin-top:2px}
+/* 全站 BGM 浮動控制 */
+#enhBgm{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));
+  z-index:80;display:flex;gap:6px;align-items:center;background:rgba(18,14,12,.86);backdrop-filter:blur(10px);
+  border:1px solid rgba(227,183,90,.5);border-radius:999px;padding:6px 8px 6px 14px;
+  box-shadow:0 14px 36px rgba(0,0,0,.55);font-size:14px;color:#efe3c8}
+#enhBgm .t{font-family:var(--display,serif);letter-spacing:.14em;color:#e3b75a;white-space:nowrap}
+#enhBgm button{background:rgba(227,183,90,.12);color:#f6e7bd;border:1px solid rgba(227,183,90,.45);
+  border-radius:999px;min-width:36px;height:36px;padding:0 10px;cursor:pointer;font-size:15px}
+#enhBgm button:hover{border-color:#e3b75a;background:rgba(227,183,90,.22)}
+#enhBgm input[type=range]{width:74px;accent-color:#e3b75a}
+@media(max-width:560px){#enhBgm input[type=range]{display:none}#enhBgm .t{display:none}}
+@media (prefers-reduced-motion:reduce){
+  body{animation:none}.enh-hero video{animation:none}#enhParticles{display:none}
+}
+
+/* v2：自動選曲鈕＋5★ 登用演出 */
+#enhBgm #enhAuto{font-size:12.5px;letter-spacing:.1em}
+#enhBgm #enhAuto[aria-pressed="true"]{background:rgba(227,183,90,.32);border-color:#e3b75a}
+.enh-five-canvas{position:fixed;inset:0;pointer-events:none;z-index:90}
+.enh-five-banner{position:fixed;left:50%;top:16%;transform:translate(-50%,-8px) scale(.96);
+  z-index:91;pointer-events:none;font-family:var(--display,serif);font-weight:900;
+  font-size:clamp(30px,6vw,54px);letter-spacing:.34em;text-indent:.34em;color:#f6e7bd;
+  text-shadow:0 0 26px rgba(227,183,90,.75),0 4px 18px rgba(0,0,0,.8);
+  opacity:0;transition:opacity .45s ease,transform .45s cubic-bezier(.22,.61,.36,1)}
+.enh-five-banner.show{opacity:1;transform:translate(-50%,0) scale(1)}
+@media (prefers-reduced-motion:reduce){.enh-five-banner{transition:opacity .2s}}
+
+/* 戰棋 AI 戰場背景（v3）：疊在 Phaser 透明畫布下，中央壓暗保單位可讀 */
+#board{
+  background-image:linear-gradient(rgba(10,12,16,.34),rgba(10,12,16,.52)),var(--enhBg,url('assets/bg/maple.webp')) !important;
+  background-size:cover !important;background-position:center 62% !important;
+}
+#board.enh-nobg{background-image:radial-gradient(ellipse at 50% 30%,#2a3a4c,#1a1612 75%) !important}
+.enh-bgbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:14px;color:#a39882}
+.enh-bgbar button{background:rgba(227,183,90,.1);color:#efe3c8;border:1px solid rgba(227,183,90,.4);
+  border-radius:999px;padding:4px 13px;cursor:pointer;font-size:14px}
+.enh-bgbar button[aria-pressed="true"]{background:#e3b75a;color:#121010;border-color:#e3b75a;font-weight:700}
+
+/* 組隊頁從戰棋進來編輯時底部有 .slgbar（完成／取消鈕），配樂鈕往上讓開 */
+body:has(.slgbar) #enhBgm{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 64px)}
+@media(max-width:560px){body:has(.slgbar) #enhBgm{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 110px)}}
