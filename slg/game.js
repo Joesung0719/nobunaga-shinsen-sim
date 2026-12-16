@@ -4,7 +4,7 @@ import {chibi,SIDE_COL,setSpec} from './chibi.js?v=47';
 import {ATTRS,ATTR_NAME,ATTR_HINT,ARMS as HARMS,COLORS,CHAIN,MAXLV,expNeed,stageExp,routExp,enemyLv,newHero,addExp,heroStats,heroTroops,charmDmg,heroSpec,SCENES,generic,SHOP,ensureHero,price,gearMul,stageSilver,banditScenario,banditSilver,banditExp,STARTERS,JOIN,RECRUIT,recruitPrice,PARTY_MAX} from './campaign.js?v=44';
 import {FAV_NEED,FAVS,spotTile,dirText,atSpot,farCorner} from './favor.js?v=45';
 import {isoGeom,heightAt} from './iso.js?v=47';
-import {createPhaserBoard,createBattleStage,setPerf,isLight} from './board-phaser.js?v=47';
+import {createPhaserBoard,createBattleStage,setPerf,isLight,setView} from './board-phaser.js?v=48';
 import {compile as bgCompile,summary as bgSummary} from './bingaku.js?v=45';
 import {SCENARIOS} from './scenarios.js?v=47';
 import {play,sfx,unlock,setAudio,audioSettings} from './audio.js?v=47';
@@ -13,7 +13,7 @@ import {play,sfx,unlock,setAudio,audioSettings} from './audio.js?v=47';
 // 兩邊各記一個版本號，不一致就強制重新載入。每次改動 slg/ 或 slg.html 都要把版本號一起加 1：
 // slg.html 的 --slg-ver 與 script 的 ?v=、這裡的 VER、以及 game.js／engine.js 的 import 網址 ?v=。
 // 網址帶版本號，新頁面一定抓到新程式，不會配到瀏覽器快取裡的舊 js。
-const VER='32';
+const VER='33';
 if(getComputedStyle(document.documentElement).getPropertyValue('--slg-ver').replace(/['"\s]/g,'')!==VER){
   let n=0;try{n=+sessionStorage.getItem('slg-reload')||0;sessionStorage.setItem('slg-reload',n+1)}catch{}
   if(n<2){location.reload();await new Promise(()=>{})}
@@ -77,6 +77,11 @@ for(const k of['mine','enemy'])for(let i=0;i<3;i++)if(!SET[k][i])SET[k][i]=rando
 setAudio(SET.audio||{});
 // 戰場畫面：Phaser 畫布（slg/board-phaser.js）。舊版 SVG 戰場已移除（第四批）；舊存檔與舊網址的 engine 參數直接忽略。
 delete SET.engine;setPerf(SET.perf);
+// 地圖大小／字體大小（2026-12-16 Joe 老花眼）：預設都是「大」；字體同時放大整頁文字
+SET.mapSize??='big';SET.fontSize??='big';
+function applyView(){setView({map:SET.mapSize,font:SET.fontSize});document.documentElement.style.fontSize={std:'100%',big:'112.5%',huge:'125%'}[SET.fontSize]||'112.5%';
+  const fb=document.getElementById('fontBtn');if(fb)fb.textContent=`字體：${{std:'標準',big:'大',huge:'特大'}[SET.fontSize]}`}
+applyView();
 let VIEW=null;
 const vid=u=>G.gid+':'+u.id;
 document.addEventListener('pointerdown',unlock);
@@ -322,6 +327,8 @@ function renderSetup(){
   // 畫面效果：自動（手機等低階裝置用省電）／完整／省電（降解析度與幀率，關濾鏡、紅葉、雲影等裝飾）
   chips($('perfChips'),[['auto','自動'],['full','完整'],['light','省電']],SET.perf||'auto',v=>{
     SET.perf=v;save();setPerf(v);if(VIEW){VIEW.destroy();VIEW=null}renderSetup()});
+  chips($('mapChips'),[['fit','看全圖'],['big','大'],['huge','特大']],SET.mapSize,v=>{SET.mapSize=v;save();applyView();renderSetup()});
+  chips($('fontChips'),[['std','標準'],['big','大'],['huge','特大']],SET.fontSize,v=>{SET.fontSize=v;save();applyView();renderSetup()});
   $('perfNote').textContent=(SET.perf||'auto')==='auto'?(isLight()?'目前裝置偵測為低階，使用省電模式。':'目前裝置使用完整效果。'):'';
   document.dispatchEvent(new CustomEvent('slg:mode',{detail:SET.mode}));
   $('lvRow').hidden=$('garRow').hidden=SET.mode!=='land';$('foeRow').hidden=SET.mode!=='pvp';
@@ -960,7 +967,7 @@ async function playBattle(a,d,before,r){
     catch(e){console.error(e);PV=null;field.hidden=true}
   }
   play('battle');sfx('start');
-  const nm=(s,i)=>(s===a.side?a:d).team.gens[i].n;
+  const nm=(s,i)=>(s===a.side?a:d).team.gens[i]?.n??'';
   const gen=(s,i)=>(s===a.side?a:d).team.gens[i];
   let typing=0;
   const speak=(side,i,txt)=>{const g=gen(side,i),u=side===a.side?a:d;face.innerHTML=portrait(g.n,chibi({n:g.n,f:g.f},{arm:u.team.arm,side,boss:i===0}));face.style.setProperty('--side',SIDE_COL[side]);
@@ -1032,6 +1039,7 @@ async function playBattle(a,d,before,r){
 // ---- wiring ----
 $('start').onclick=startGame;
 $('endTurn').onclick=endTurn;
+$('fontBtn').onclick=()=>{const o=['std','big','huge'];SET.fontSize=o[(o.indexOf(SET.fontSize)+1)%3];save();applyView()};
 $('reset').onclick=()=>{if(G&&!G.over&&!confirm('放棄這場，回到設定？'))return;G=null;play('title');$('game').hidden=true;$('setup').hidden=false;$('over').hidden=true;renderSetup()};
 const AGAIN0=$('again').textContent,SETUP0=$('toSetup').textContent;
 function overButtons(win){   // 戰役：勝利後只留「回戰役畫面」（升級配點、選下一關），失敗可重打本關

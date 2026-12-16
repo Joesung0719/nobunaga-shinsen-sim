@@ -22,6 +22,15 @@ export const isLight=()=>perf==='light'||(perf==='auto'&&lowEnd());
 const gameCfg=(light,extra)=>({type:Phaser_.AUTO,transparent:true,antialias:!light,input:{touch:{capture:false}},banner:false,...(light?{fps:{target:30}}:{}),...extra});
 let Phaser_=null;
 
+// ---- 地圖大小／字體大小（2026-12-16 Joe 老花眼：地圖太小）----
+// map：fit 看全圖、big 大（預設）、huge 特大；font：std 標準、big 大（預設）、huge 特大。game.js 呼叫 setView 並記在 SET。
+// 戰場上還能滾輪／雙指縮放、拖曳平移、按右上角＋－全圖。
+const VS={map:'big',font:'big'};
+const MAP_K={fit:[1,0],big:[1.35,.8],huge:[1.8,1.05]};   // [相對「看全圖」的倍數, 至少多大（CSS 像素／地圖單位）]
+const FONT_K={std:1,big:1.35,huge:1.7};
+const views=new Set();
+export function setView(v){Object.assign(VS,v);for(const f of views)f()}
+
 // Phaser 本體在第一次開戰場時才載入（約 1.4 MB）
 let phaserP=null;
 function loadPhaser(){
@@ -73,14 +82,31 @@ export function createPhaserBoard(box,{onTap}){
   const view={
     ready:null,
     isLost:()=>{try{return !!st.game?.renderer?.gl?.isContextLost?.()}catch(e){return false}},
-    destroy(){if(st.game)killGame(st.game);st.game=st.scene=null;box.replaceChildren();box.classList.remove('ph')},
+    destroy(){views.delete(onView);st.ro?.disconnect();removeEventListener('resize',relayout);if(st.game)killGame(st.game);st.game=st.scene=null;box.replaceChildren();box.classList.remove('ph');box.style.height=box.style.touchAction=''},
     render(s){st.latest=s;if(!st.scene)return;
       // 從設定頁回到戰場時容器大小可能變了（隱藏時是 0），重新量一次
-      if(box.clientWidth!==st.w){st.w=box.clientWidth;st.game.scale.refresh()}
+      relayout();
       apply()},
     async focus(aid,did){if(st.scene)await st.scene.focus(aid,did)},
     async unfocus(){if(st.scene)await st.scene.unfocus()},
   };
+  // ---- 戰場框大小：寬度跟版面，高度依地圖比例；手機上加高，放大後用拖曳看其他地方 ----
+  const dpr=()=>Math.min(isLight()?1.25:2,devicePixelRatio||1);
+  const geoOf=()=>{const T=st.latest?.T;return isoGeom(T?.[0].length||7,T?.length||9)};
+  function boxSize(){
+    const w=box.clientWidth;if(!w)return null;
+    const g=geoOf(),base=w*g.vh/g.vw,ih=innerHeight||800;
+    let h=Math.min(base,ih*.8);
+    if(w<600&&VS.map!=='fit')h=Math.max(base,Math.min(ih*.62,w*1.3));   // 手機：框加高
+    h=Math.round(Math.max(h,160));box.style.height=h+'px';
+    return{w,h:box.clientHeight||h};
+  }
+  function relayout(){
+    if(!st.game)return;const sz=boxSize();if(!sz)return;
+    const d=dpr(),gw=Math.round(sz.w*d),gh=Math.round(sz.h*d);
+    if(gw!==st.gw||gh!==st.gh){st.gw=gw;st.gh=gh;st.game.scale.setGameSize(gw,gh);st.scene?.resized()}
+  }
+  function onView(){if(!st.scene)return;relayout();st.scene.applyView()}
   // 一次只跑一個 apply；期間又有新盤面就跑完再補一次
   async function apply(){
     if(st.running){st.dirty=true;return}
@@ -89,21 +115,57 @@ export function createPhaserBoard(box,{onTap}){
     catch(e){console.error(e)}
     finally{st.running=false}
   }
+  // ---- 手勢：滾輪縮放、雙指縮放、拖曳平移（拖過或雙指後的放開不算點擊）----
+  function gestures(){
+    const cv=st.game.canvas,P=new Map();let pinch=null,start=null;
+    const toGame=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*st.gw/r.width,(e.clientY-r.top)*st.gh/r.height]};
+    const sc=()=>st.scene;
+    cv.addEventListener('wheel',e=>{const s=sc();if(!s?.geo||s.focusing)return;
+      if(e.deltaY>0&&s.z<=s.fit*1.001)return;   // 已經是全圖，再往下滾就照常捲頁面
+      e.preventDefault();const[x,y]=toGame(e);s.zoomAt(Math.exp(-Math.max(-120,Math.min(120,e.deltaY))*.0022),x,y)},{passive:false});
+    cv.addEventListener('pointerdown',e=>{P.set(e.pointerId,[e.clientX,e.clientY]);
+      if(P.size===1){start=[e.clientX,e.clientY];st.drag=false;st.gest=false}
+      if(P.size===2){st.gest=true;const[a,b]=[...P.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])}}},true);
+    cv.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;const s=sc();if(!s?.geo||s.focusing){P.set(e.pointerId,[e.clientX,e.clientY]);return}
+      const prev=P.get(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);
+      const k=st.gw/cv.getBoundingClientRect().width;
+      if(P.size>=2&&pinch){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch.d>0){const[x,y]=toGame({clientX:(a[0]+b[0])/2,clientY:(a[1]+b[1])/2});s.zoomAt(d/pinch.d,x,y)}pinch.d=d;return}
+      if(P.size===1&&!s.whole()){
+        if(!st.drag&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>8){st.drag=true;st.gest=true}
+        if(st.drag){s.panBy((e.clientX-prev[0])*k,(e.clientY-prev[1])*k);cv.style.cursor='grabbing'}}},true);
+    const up=e=>{P.delete(e.pointerId);if(P.size<2)pinch=null;
+      if(!P.size){cv.style.cursor='';const was=st.gest;st.drag=false;if(was)setTimeout(()=>{if(!P.size)st.gest=false},60)}};
+    for(const t of['pointerup','pointercancel','pointerleave'])addEventListener(t,up,true);
+  }
+  // 右上角按鈕：放大、縮小、看全圖
+  function controls(){
+    const bar=document.createElement('div');bar.className='mapctl';
+    const mk=(t,l,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.title=l;b.setAttribute('aria-label',l);b.onclick=e=>{e.stopPropagation();const s=st.scene;if(s?.geo&&!s.focusing)f(s)};bar.append(b);return b};
+    const zin=mk('＋','放大地圖',s=>s.animCam(Math.min(s.zmax(),s.z*1.35),s.cx,s.cy,200));
+    const zout=mk('－','縮小地圖',s=>s.animCam(Math.max(s.fit,s.z/1.35),s.cx,s.cy,200));
+    const all=mk('全圖','看整張地圖',s=>s.animCam(s.fit,s.home.x,s.home.y,260));
+    for(const ev of['pointerdown','pointerup'])bar.addEventListener(ev,e=>e.stopPropagation());
+    box.append(bar);
+    st.ctl={sync(s){if(!s?.geo)return;zin.disabled=s.z>=s.zmax()*.999;zout.disabled=all.disabled=s.whole()}};
+    st.ctl.sync(st.scene);
+  }
   view.ready=(async()=>{
     const Phaser=Phaser_=await loadPhaser();
     const light=isLight();
     const ken=await loadKenney();
     await Promise.race([document.fonts?.load(`16px ${FONT}`),new Promise(r=>setTimeout(r,2000))]).catch(()=>{});
-    const geo0=isoGeom(st.latest?.T[0].length||7,st.latest?.T.length||9);
-    // 畫布解析度：依螢幕像素密度放大（最多 2 倍），手機上字和線條才清楚
-    const k=Math.max(1,Math.min(light?1.25:2,(devicePixelRatio||1)*(box.clientWidth||640)/geo0.vw));
+    // 畫布解析度＝框的 CSS 大小 × 螢幕像素密度（最多 2 倍，省電 1.25 倍），手機上字和線條才清楚
+    const sz0=boxSize()||{w:640,h:400},D=dpr();
+    st.gw=Math.round(sz0.w*D);st.gh=Math.round(sz0.h*D);
+    // 地圖與武將貼圖的解析度（每個地圖單位幾個像素）：要夠放大時用，但不超過手機貼圖上限
+    const CAP=light?2048:4096;
     let created;const createdP=new Promise(r=>created=r);
     class Board extends Phaser.Scene{
       constructor(){super('board')}
       create(){
         makeTextures(this,ken);
-        this.k=k;this.units=new Map();this.mapKey=null;this.focusing=null;
-        this.cameras.main.setZoom(k);
+        this.dpr=D;this.units=new Map();this.mapKey=null;this.focusing=null;
+        this.R=Math.min(3*D,CAP/1100);this.z=this.fit=1;this.cx=this.cy=0;this.ls=1;
         if(!light)try{this.cameras.main.filters.external.addVignette(.5,.5,.95,.25)}catch(e){}
         this.hl=this.add.graphics().setDepth(1);
         this.tweens.add({targets:this.hl,alpha:{from:1,to:.55},duration:700,yoyo:true,repeat:-1});
@@ -122,8 +184,8 @@ export function createPhaserBoard(box,{onTap}){
         let down=null,lastUp=0;
         this.input.on('pointerdown',p=>{down={x:p.x,y:p.y}});
         this.input.on('pointerup',p=>{
-          const now=performance.now(),moved=down&&Math.hypot(p.x-down.x,p.y-down.y)>12*this.k;down=null;
-          if(now-lastUp<450||moved)return;lastUp=now;
+          const now=performance.now(),moved=down&&Math.hypot(p.x-down.x,p.y-down.y)>12*this.dpr;down=null;
+          if(now-lastUp<450||moved||st.gest)return;lastUp=now;
           if(this.focusing)return;
           const c=this.pick(p.worldX,p.worldY);if(c)onTap(c.x,c.y);
         });
@@ -136,14 +198,15 @@ export function createPhaserBoard(box,{onTap}){
         if(key===this.mapKey)return;
         const W=T[0].length,H=T.length,geo=isoGeom(W,H);
         if(!this.textures.exists(key)){
-          const img=await svgImg(`<svg ${NS} width="${Math.round(geo.vw*this.k)}" height="${Math.round(geo.vh*this.k)}" viewBox="0 0 ${geo.vw} ${geo.vh}">${isoTerrain(T)}</svg>`);
+          const r=Math.min(this.R,CAP/Math.max(geo.vw,geo.vh));
+          const img=await svgImg(`<svg ${NS} width="${Math.round(geo.vw*r)}" height="${Math.round(geo.vh*r)}" viewBox="0 0 ${geo.vw} ${geo.vh}">${isoTerrain(T)}</svg>`);
           if(!this.textures.exists(key))this.textures.addImage(key,img);
         }
         this.mapImg?.destroy();
         for(const o of this.amb)o.destroy();this.amb=[];
         this.mapKey=key;this.T=T;this.W=W;this.H=H;this.geo=geo;
-        this.mapImg=this.add.image(0,0,key).setOrigin(0).setScale(1/this.k).setDepth(0);
-        const cam=this.cameras.main;cam.centerOn(geo.vw/2,geo.vh/2);this.home={x:geo.vw/2,y:geo.vh/2};
+        this.mapImg=this.add.image(0,0,key).setOrigin(0).setDepth(0);this.mapImg.setScale(geo.vw/this.mapImg.width);
+        this.home={x:geo.vw/2,y:geo.vh/2};relayout();this.resized(true);
         this.rainShade.setSize(geo.vw,geo.vh);this.rainZone.width=geo.vw+200;if(this.leafZone)this.leafZone.width=geo.vw+80;
         if(!REDUCE())this.ambient(light);
       }
@@ -165,11 +228,68 @@ export function createPhaserBoard(box,{onTap}){
           const s=this.add.image(cx+Phaser.Math.Between(-18,18),cy+Phaser.Math.Between(-6,6),'spark').setScale(.35).setBlendMode('ADD').setDepth(2).setAlpha(0);
           this.tweens.add({targets:s,alpha:{from:0,to:.9},duration:600,yoyo:true,repeat:-1,repeatDelay:Phaser.Math.Between(800,2400),delay:Phaser.Math.Between(0,2000)});this.amb.push(s)}
       }
+      // ---- 鏡頭：自己記縮放 z 與中心 (cx,cy)，套用時夾在地圖範圍內 ----
+      whole(){const c=this.cameras.main;return c.width/this.z>=this.geo.vw*.98&&c.height/this.z>=this.geo.vh*.98}
+      zmax(){return Math.max(this.fit*2.6,2.4*this.dpr)}
+      zoomDefault(){const[m,min]=MAP_K[VS.map]||MAP_K.big;return Math.min(this.zmax(),Math.max(this.fit*m,min*this.dpr))}
+      // 框大小或地圖換了：重算「看全圖」的縮放；first＝剛換地圖，回到預設大小
+      resized(first){
+        if(!this.geo)return;const c=this.cameras.main,old=this.fit;
+        this.fit=Math.min(c.width/this.geo.vw,c.height/this.geo.vh)*.98;
+        if(first||!old)this.z=this.zoomDefault();else this.z*=this.fit/old;
+        if(first){this.cx=this.home.x;this.cy=this.home.y}
+        this.applyCam();
+      }
+      applyView(){if(!this.geo)return;this.z=this.zoomDefault();this.applyCam();for(const o of this.units.values())this.label(o)}
+      clampCam(){
+        const c=this.cameras.main,{vw,vh}=this.geo;this.z=Math.max(this.fit,Math.min(this.zmax(),this.z));
+        const w=c.width/this.z,h=c.height/this.z,pad=40;
+        this.cx=w>=vw+pad*2?vw/2:Math.max(w/2-pad,Math.min(vw-w/2+pad,this.cx));
+        this.cy=h>=vh+pad*2?vh/2:Math.max(h/2-pad,Math.min(vh-h/2+pad,this.cy));
+      }
+      applyCam(){
+        this.clampCam();const c=this.cameras.main;c.setZoom(this.z);c.centerOn(this.cx,this.cy);
+        // 名牌等字：畫面上的字高固定在「設定的字體大小」左右（拉遠不變小、拉近只稍微變大），格子小時也看得清楚
+        const cz=this.z/this.dpr,fk=FONT_K[VS.font]||1.35,ls=Math.min(2.6,Math.max(fk/Math.max(1,cz)**.6,fk/cz));
+        if(Math.abs(ls-this.ls)>.01){this.ls=ls;for(const o of this.units.values())this.label(o);for(const p of this.pinObjs||[])p.lbl?.setScale(ls/1.3)}
+        // 放大後單指拖曳＝移動地圖；看全圖時讓手指照常捲動頁面
+        box.style.touchAction=this.whole()?'pan-y':'none';
+        st.ctl?.sync(this);
+      }
+      animCam(z,cx,cy,ms){
+        const a={z:this.z,cx:this.cx,cy:this.cy};this.camT?.remove();
+        if(REDUCE()||!ms){this.z=z;this.cx=cx;this.cy=cy;this.applyCam();return Promise.resolve()}
+        return new Promise(r=>{this.camT=this.tweens.addCounter({from:0,to:1,duration:ms,ease:'Sine.easeInOut',
+          onUpdate:t=>{const v=t.getValue();this.z=a.z+(z-a.z)*v;this.cx=a.cx+(cx-a.cx)*v;this.cy=a.cy+(cy-a.cy)*v;this.applyCam()},onComplete:r})});
+      }
+      // 以畫面上某點（畫布像素）為中心縮放
+      zoomAt(f,px,py){
+        const c=this.cameras.main;px??=c.width/2;py??=c.height/2;
+        const wx=this.cx+(px-c.width/2)/this.z,wy=this.cy+(py-c.height/2)/this.z;
+        this.camT?.remove();this.z*=f;this.clampCam();
+        this.cx=wx-(px-c.width/2)/this.z;this.cy=wy-(py-c.height/2)/this.z;this.applyCam();
+      }
+      panBy(dx,dy){this.camT?.remove();this.cx-=dx/this.z;this.cy-=dy/this.z;this.applyCam()}
+      // 要看的點跑出畫面邊緣時，鏡頭移過去（使用者正在拖曳時不搶）
+      show(x,y){
+        if(!this.geo||st.drag||this.whole())return;const c=this.cameras.main,w=c.width/this.z,h=c.height/this.z;
+        if(Math.abs(x-this.cx)<w*.36&&Math.abs(y-this.cy)<h*.34)return;
+        this.animCam(this.z,x,y,320);
+      }
+      tres(){return Math.min(4,this.dpr*2*Math.max(1,(FONT_K[VS.font]||1)))}
+      // 名牌、兵種、隊數、標籤、兵力條依字體大小放大
+      label(o){
+        const s=this.ls,b=Math.min(s,1.7),u=s-1;
+        o.bar.setScale(b);o.plate.setScale(s).setY(9+(b-1)*8);
+        o.arm.setScale(s).setPosition(22+u*7,-14);
+        o.cnt.setScale(s).setPosition(-24-u*10,-66-u*8);o.draw.setScale(s).setPosition(24+u*10,-66-u*8);
+        o.tag.setScale(s).setY(-80-u*20);
+      }
       // ---- 部隊 ----
       async tex(u){
         const key=`u:${u.name}|${u.f}|${u.arm}|${u.side}`;
         if(!this.textures.exists(key)){
-          const img=await svgImg(chibi({n:u.name,f:u.f},{arm:u.arm,side:u.side,boss:true}).replace('<svg ',`<svg ${NS} width="${Math.round(64*this.k*1.5)}" height="${Math.round(82*this.k*1.5)}" `));
+          const img=await svgImg(chibi({n:u.name,f:u.f},{arm:u.arm,side:u.side,boss:true}).replace('<svg ',`<svg ${NS} width="${Math.round(64*this.R)}" height="${Math.round(82*this.R)}" `));
           if(!this.textures.exists(key))this.textures.addImage(key,img);
         }
         return key;
@@ -178,15 +298,16 @@ export function createPhaserBoard(box,{onTap}){
         const[cx,cy]=this.at(u.x,u.y),col=hex(SIDE_COL[u.side]);
         const box=this.add.container(cx,cy+6).setDepth(cy+10);
         const base=this.add.graphics();base.fillStyle(0x000000,.35).fillEllipse(0,-2,46,16);base.fillStyle(col,.75).fillEllipse(0,-3,38,12);base.lineStyle(1.5,u.side?0x1a1a1a:0xe3b75a,.9).strokeEllipse(0,-3,38,12);
-        const spr=this.add.image(0,0,key).setOrigin(.515,.963).setScale(1/(this.k*1.5)).setFlipX(u.side===1);
+        const spr=this.add.image(0,0,key).setOrigin(.515,.963).setFlipX(u.side===1);spr.setScale(64/spr.width);
         const bar=this.add.graphics();
-        const plate=this.add.text(0,9,u.name,{fontFamily:FONT,fontStyle:'bold',fontSize:'12px',color:'#fff',backgroundColor:u.side?'#7d2b20e6':'#23477de6',padding:{x:4,y:1}}).setOrigin(.5,0).setResolution(this.k*2);
-        const arm=this.add.text(22,-14,u.arm[0],{fontFamily:FONT,fontStyle:'bold',fontSize:'11px',color:'#2b1d0c',backgroundColor:'#e3b75a',padding:{x:3,y:1}}).setOrigin(.5).setResolution(this.k*2);
-        const cnt=this.add.text(-24,-66,'',{fontFamily:FONT,fontStyle:'bold',fontSize:'11px',color:'#fff',backgroundColor:SIDE_COL[u.side],padding:{x:4,y:1}}).setOrigin(.5).setResolution(this.k*2);
-        const tag=this.add.text(0,-80,'',{fontFamily:FONT,fontStyle:'bold',fontSize:'11px',color:'#fff',padding:{x:4,y:1}}).setOrigin(.5).setResolution(this.k*2);
-        const draw=this.add.text(24,-66,'',{fontFamily:FONT,fontSize:'10px',color:'#111',backgroundColor:'#c9d1d9',padding:{x:3,y:1}}).setOrigin(.5).setResolution(this.k*2);
+        const plate=this.add.text(0,9,u.name,{fontFamily:FONT,fontStyle:'bold',fontSize:'12px',color:'#fff',backgroundColor:u.side?'#7d2b20e6':'#23477de6',padding:{x:4,y:1}}).setOrigin(.5,0).setResolution(this.tres());
+        const arm=this.add.text(22,-14,u.arm[0],{fontFamily:FONT,fontStyle:'bold',fontSize:'11px',color:'#2b1d0c',backgroundColor:'#e3b75a',padding:{x:3,y:1}}).setOrigin(.5).setResolution(this.tres());
+        const cnt=this.add.text(-24,-66,'',{fontFamily:FONT,fontStyle:'bold',fontSize:'11px',color:'#fff',backgroundColor:SIDE_COL[u.side],padding:{x:4,y:1}}).setOrigin(.5).setResolution(this.tres());
+        const tag=this.add.text(0,-80,'',{fontFamily:FONT,fontStyle:'bold',fontSize:'11px',color:'#fff',padding:{x:4,y:1}}).setOrigin(.5).setResolution(this.tres());
+        const draw=this.add.text(24,-66,'',{fontFamily:FONT,fontSize:'10px',color:'#111',backgroundColor:'#c9d1d9',padding:{x:3,y:1}}).setOrigin(.5).setResolution(this.tres());
         box.add([base,spr,bar,plate,arm,cnt,draw,tag]);
         const o={id:u.id,box,spr,bar,plate,arm,cnt,tag,draw,side:u.side,x:u.x,y:u.y,ratio:u.ratio,lag:u.ratio,key,on:false,done:false};
+        this.label(o);
         const n=[...String(u.id)].reduce((h,c)=>h*31+c.charCodeAt(0)>>>0,7)%1000;   // id 是字串，換成數字錯開呼吸節奏
         this.tweens.add({targets:spr,scaleY:{from:spr.scaleY,to:spr.scaleY*1.03},duration:900+n%400,yoyo:true,repeat:-1,ease:'Sine.easeInOut',delay:n});
         if(!REDUCE()){box.setAlpha(0);this.tweens.add({targets:box,alpha:1,duration:300})}
@@ -207,6 +328,7 @@ export function createPhaserBoard(box,{onTap}){
         return out;
       }
       walk(o,steps){
+        const end=steps[steps.length-1];if(end&&!this.focusing){const[ex,ey]=this.at(end[0],end[1]);this.show((o.box.x+ex)/2,(o.box.y+ey)/2-30)}
         o.walking=(o.walking||Promise.resolve()).then(async()=>{
           for(const[x,y]of steps){const[cx,cy]=this.at(x,y);o.box.setDepth(cy+10);
             if(REDUCE()){o.box.setPosition(cx,cy+6);continue}
@@ -223,7 +345,7 @@ export function createPhaserBoard(box,{onTap}){
       }
       setSel(o,on){
         if(o.on===on)return;o.on=on;
-        if(on){if(!light)try{o.spr.enableFilters();o.glow=o.spr.filters.internal.addGlow(0xffe9a8,3,0,1)}catch(e){}
+        if(on){this.show(o.box.x,o.box.y-30);if(!light)try{o.spr.enableFilters();o.glow=o.spr.filters.internal.addGlow(0xffe9a8,3,0,1)}catch(e){}
           if(!REDUCE())o.bob=this.tweens.add({targets:o.spr,y:{from:0,to:-4},duration:300,yoyo:true,repeat:-1,ease:'Sine.easeInOut'})}
         else{try{if(o.glow)o.spr.filters.internal.remove(o.glow)}catch(e){}o.glow=null;o.bob?.remove();o.bob=null;o.spr.y=0}
       }
@@ -232,7 +354,7 @@ export function createPhaserBoard(box,{onTap}){
         if(!s)return;this.last=s;
         // 新的一場：舊部隊直接清掉（不播潰走）
         if(s.gid!==this.gid){this.gid=s.gid;for(const o of this.units.values())o.box.destroy();this.units.clear();this.focusing=null;
-          if(this.dim)this.dim.fillAlpha=0;const cam=this.cameras.main;cam.setZoom(this.k);if(this.home)cam.centerOn(this.home.x,this.home.y)}
+          if(this.dim)this.dim.fillAlpha=0;this.needHome=true}
         await this.setMap(s.T);
         const live=s.units.filter(u=>u.alive);
         const keys=await Promise.all(live.map(u=>this.tex(u)));
@@ -255,6 +377,10 @@ export function createPhaserBoard(box,{onTap}){
           this.setSel(o,u.on);
         });
         for(const[id,o]of[...this.units])if(!seen.has(id))this.rout(o);
+        // 新的一場：預設大小下看不到全圖時，鏡頭先對準我方部隊
+        if(this.needHome){this.needHome=false;this.z=this.zoomDefault();const mine=live.filter(u=>u.side===0).map(u=>this.at(u.x,u.y));
+          if(mine.length&&!this.whole()){this.cx=mine.reduce((a,p)=>a+p[0],0)/mine.length;this.cy=mine.reduce((a,p)=>a+p[1],0)/mine.length-30}else{this.cx=this.home.x;this.cy=this.home.y}
+          this.applyCam()}
         // 標記格：藍＝可移動、紅＝攻擊目標、金＝選取中
         const g=this.hl;g.clear();
         const COL={mv:[0x7fc8ff,.3],atk:[0xff5a3c,.42],sel:[0xffe9a8,.45]};
@@ -281,8 +407,8 @@ export function createPhaserBoard(box,{onTap}){
             g.lineStyle(2.5,0x3a2a1a,1).lineBetween(-6,0,-6,-40);
             g.fillStyle(0xe3b75a,1).fillTriangle(-5,-40,18,-33,-5,-26).lineStyle(1.2,0x6a4a10,1).strokeTriangle(-5,-40,18,-33,-5,-26);
           }
-          const t=this.add.text(0,p.kind==='house'?-50:-56,p.label||'',{fontFamily:FONT,fontStyle:'bold',fontSize:'10px',color:'#2b1d0c',backgroundColor:'#f2e3b0e6',padding:{x:3,y:1}}).setOrigin(.5,0).setResolution(this.k*2);
-          t.setOrigin(.5,1);c.add([g,t]);
+          const t=this.add.text(0,p.kind==='house'?-50:-56,p.label||'',{fontFamily:FONT,fontStyle:'bold',fontSize:'10px',color:'#2b1d0c',backgroundColor:'#f2e3b0e6',padding:{x:3,y:1}}).setOrigin(.5,0).setResolution(this.tres());
+          t.setOrigin(.5,1);c.add([g,t]);c.lbl=t;t.setScale(this.ls/1.3);
           if(!REDUCE())this.tweens.add({targets:g,y:{from:0,to:-3},duration:900,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
           this.pinObjs.push(c);
         }
@@ -306,11 +432,12 @@ export function createPhaserBoard(box,{onTap}){
         await Promise.all([A.walking,Dd.walking]);
         this.focusing={A,Dd,dep:[A.box.depth,Dd.box.depth]};
         if(REDUCE())return;
-        const cam=this.cameras.main,mx=(A.box.x+Dd.box.x)/2,my=(A.box.y+Dd.box.y)/2-30;
+        const mx=(A.box.x+Dd.box.x)/2,my=(A.box.y+Dd.box.y)/2-30;
+        this.focusing.cam={z:this.z,cx:this.cx,cy:this.cy};
         this.dim??=this.add.rectangle(0,0,10,10,0x000000,0).setOrigin(0).setDepth(7000);
         this.dim.setSize(this.geo.vw*3,this.geo.vh*3).setPosition(-this.geo.vw,-this.geo.vh);
         A.box.setDepth(7101);Dd.box.setDepth(7100);
-        cam.pan(mx,my,360,'Sine.easeInOut');cam.zoomTo(this.k*1.6,360,'Sine.easeInOut');
+        this.animCam(Math.min(this.zmax(),Math.max(this.z*1.3,this.fit*1.6)),mx,my,360);
         this.tweens.add({targets:this.dim,fillAlpha:.45,duration:360});
         await new Promise(r=>this.time.delayedCall(380,r));
         const[ax,ay]=[A.box.x,A.box.y];
@@ -325,16 +452,17 @@ export function createPhaserBoard(box,{onTap}){
         const f=this.focusing;if(!f)return;this.focusing=null;
         if(f.A.box.active)f.A.box.setDepth(f.dep[0]);if(f.Dd.box.active)f.Dd.box.setDepth(f.dep[1]);
         if(REDUCE())return;
-        const cam=this.cameras.main;
-        cam.pan(this.home.x,this.home.y,380,'Sine.easeInOut');cam.zoomTo(this.k,380,'Sine.easeInOut');
+        const c=f.cam||{z:this.z,cx:this.cx,cy:this.cy};this.animCam(c.z,c.cx,c.cy,380);
         if(this.dim)this.tweens.add({targets:this.dim,fillAlpha:0,duration:300});
         await new Promise(r=>this.time.delayedCall(390,r));
       }
     }
-    const geo=geo0;
     st.game=new Phaser.Game(gameCfg(light,{parent:box,
-      scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:Math.round(geo.vw*k),height:Math.round(geo.vh*k)},scene:[Board]}));
-    st.scene=await createdP;st.w=box.clientWidth;
+      scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:st.gw,height:st.gh},scene:[Board]}));
+    st.scene=await createdP;
+    gestures();controls();views.add(onView);
+    if('ResizeObserver'in window){let lw=box.clientWidth;st.ro=new ResizeObserver(()=>{if(box.clientWidth!==lw){lw=box.clientWidth;relayout()}});st.ro.observe(box)}
+    addEventListener('resize',relayout);
     // 戰場捲出畫面或切回設定頁時暫停繪圖，省電
     if('IntersectionObserver'in window)new IntersectionObserver(es=>{const v=es[es.length-1].isIntersecting;if(v)st.game.loop.wake();else st.game.loop.sleep()}).observe(box);
     window.__slgPhaser=st.game;
