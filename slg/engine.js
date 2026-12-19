@@ -147,7 +147,7 @@ const SKFX={
   武田之赤備:()=>({open:{t:'akabe',crit:hi(10,20),p:hi(12.5,25)/100,rate:hi(69,138)/100,dec:hi(7.5,15)}}),
   軍神:()=>({open:{t:'kenshin',p:hi(33,66)/100,v:hi(5,10),full:hi(80,160)}}),
   百萬一心:()=>({open:{t:'mouri',pAll:hi(7.5,15)/100,p:hi(15,30)/100}}),
-  鬼若子:()=>({open:{t:'kijiko',p:hi(25,50)/100,st:hi(9,18)}}),
+  鬼若子:()=>({open:{t:'kijiko',p:hi(20,40)/100,st:hi(9,18)}}),   // 2026-11-11 官方調整：我軍全體、Lv10 40% 連擊＋18 統率；Lv1 未公布，先假設一半
   歸蝶之舞:()=>({open:{t:'kikyo',p:hi(20,40)/100,v:hi(11,22)}}),
   古今獨步:()=>({open:{t:'kokin',p:hi(24,48)/100,a:hi(35,70)/100,lf:hi(2,4),max:8}}),
   上州黃斑:()=>({open:{t:'kozan',p1:hi(37.5,75)/100,p2:hi(15,30)/100,dot:hi(23,46)/100,fat:hi(18,36)}}),
@@ -251,7 +251,7 @@ export const BOSSFX={
   風林火山:s=>{const o=s.fx.open;o.wind*=1.1;o.mount*=1.1;o.lin*=1.1;o.fire*=1.1},   // 選中更多目標 +25%（期望值 +10%）
   表裡比興:s=>{s.dmg*=1.03},                                        // 混亂目標分擔 3% 傷害
   伊達風采:s=>{s.fx.open.boss=1},                                   // 疊滿後下次消耗風采，額外兵刃＋謀略各一擊（67→134%），每場一次
-  鬼若子:s=>{s.fx.open.st*=1.25},                                   // 選中更多目標 +25%
+  鬼若子:s=>{s.fx.open.sf=1},                                       // 2026-11-11 新大將技：使友軍獲得的連擊機率額外受自身統率影響（係數未知，用 qsf(統率)）
   相模之獅:s=>{s.heal=(s.heal||0)+.40*.3},                          // 鐵壁沒生效時治療 40%（約 3 成）
   三州總大將:s=>{if(s.heal)s.heal*=1.25},                           // 額外恢復 1 人的機率受智略影響（50%→約 75%）
   上州黃斑:s=>{s.fx.open.fat+=2.5},                                 // 疲弊基礎機率 +2.5%
@@ -1029,7 +1029,7 @@ export function battle(A,B,R=Math.random){
       if(round%2===1){for(const j of pickN(aliveIdx(e),2,R)){timed(e.gens[j],'statDown',o.v,1);tg.push({side:e.side,i:j,status:`統率智略 -${Math.round(o.v)}%`})}}
       else{for(const j of pickN(aliveIdx(e),2,R)){const ok=!resist(e,j,'混亂');if(ok)e.gens[j].fx.混亂=Math.max(e.gens[j].fx.混亂||0,1);tg.push({side:e.side,i:j,status:ok?'混亂':'抵抗了「混亂」'})}}
       evS(t,i,'歸蝶之舞','被動',tg)},
-    kijiko:({t,g,o})=>{if(round>4)return;for(const m of t.gens)if(m.troops>0&&R()<o.p)m.cb=round},
+    kijiko:({t,g,o})=>{if(round>4)return;const p=o.p*(o.sf?qsf(g.b.統率):1);for(const m of t.gens)if(m.troops>0&&R()<p)m.cb=round},
     nari:({g})=>{g.cb=round},
     saito:({g,o})=>{if(round>=5&&R()<o.p)g.cb=round},
     jushu:({t,g,o})=>{const b=t.gens[0];if(round===1)b.tm.push({k:'taken',v:o.v,until:2,src:g});if(round===3)addLF(b,'尼御台',o.lf,4,g)},
