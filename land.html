@@ -314,6 +314,7 @@ input[type=range]{accent-color:var(--gold)}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
 .rslot{border:1px solid var(--line);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--ink)}
 .rslot label{display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)}.rslot label>span{min-width:3.2em}.rslot select{flex:1;width:auto}
+.rslot .skpick{flex:1;min-width:0;text-align:left;background:var(--ink);color:var(--paper);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:inherit;font-size:.9rem;cursor:pointer;display:flex;justify-content:space-between;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rslot .skpick::after{content:'▾';color:var(--muted)}.rslot .skpick.dflt{color:var(--muted)}
 .vsbar{display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:.75rem;line-height:22px;text-align:center;color:var(--ink)}
 .vsbar>div{min-width:0}.vw{background:var(--jade)}.vd{background:#8d8370}.vl{background:var(--vermilion);color:var(--paper)}
 .bigpct{font-family:var(--display);font-size:1.8rem;color:var(--gold)}
@@ -1330,6 +1331,26 @@ function pickSkill(i,j){
     draw();
   });
 }
+function pickOppSkill(g,j){   // ④ 對手戰法：跟我方一樣的選單＋搜尋（對手不扣我方庫存）
+  const cur=g.s?.[j],used=new Set([innateOf(g.n),...(g.s||[]).filter((_,k)=>k!==j)]);
+  const set=n=>{g.s=g.s||[];if(cur)delete g.sl[cur];g.s[j]=n;S.opp.preset='';save();dlg.close();renderPredict()};
+  openPicker(`對手戰法 ${j+1}${g.n?'・'+g.n:''}`,({q,filters,body})=>{
+    const r1=el('div',{class:'row'});filters.append(r1);
+    const gk=chipGroup(r1,[['','全部'],...KINDS.map(k=>[k,KLABEL[k]||k]),['?','未分類']],UI.kind,draw);
+    q.oninput=draw;
+    function draw(){
+      UI.kind=gk();S.ui=UI;save();
+      const kf=UI.kind,t=q.value.trim();
+      const list=SKILL_POOL.filter(([n])=>{const k=kindOf(n);return(!kf||(kf==='?'?!k:k===kf))&&(!t||n.includes(t))})
+        .sort((a,b)=>GRADE_ORDER.indexOf(a[1])-GRADE_ORDER.indexOf(b[1])||(D.skillText?.[b[0]]?1:0)-(D.skillText?.[a[0]]?1:0)||a[0].localeCompare(b[0],'zh-Hant'));
+      const box=el('div',{class:'slist'});
+      if(cur)box.append(Object.assign(el('button',{class:'sbtn',type:'button'},`移除「${cur}」（改回依推薦補滿）`),{onclick:()=>set('')}));
+      for(const[n]of list)box.append(skillRow(n,used.has(n),()=>set(n)));
+      body.replaceChildren(list.length?box:el('div',{class:'empty'},'沒有符合的戰法'));
+    }
+    draw();
+  });
+}
 function showSkill(n,role){
   const t=D.skillText?.[n];
   openPicker(n,({q,body})=>{
@@ -1710,8 +1731,8 @@ function renderPredict0(){
     const sg=el('select',{'aria-label':'對手武將等級'},...[50,49,48,47,46,45,40,35,30].map(v=>el('option',{value:String(v)},`Lv${v}`)));sg.value=String(g.lv);
     sn.onchange=()=>{g.n=sn.value;g.s=[];g.sl={};g.bg=null;S.opp.preset='';save();renderPredict()};
     sr.onchange=()=>{g.red=+sr.value;g.bg=null;S.opp.preset='';save();renderPredict()};sg.onchange=()=>{g.lv=+sg.value;S.opp.preset='';save()};
-    const sks=[0,1].map(j=>{const x=el('select',{'aria-label':`對手戰法${j+1}`},el('option',{value:''},'（依推薦補滿）'),...SKILL_POOL.filter(([n])=>n!==innateOf(g.n)).map(([n])=>el('option',{value:n},n)));
-      x.value=g.s?.[j]||'';const old=g.s?.[j];x.onchange=()=>{g.s=g.s||[];if(old)delete g.sl[old];g.s[j]=x.value;S.opp.preset='';save();renderPredict()};
+    const sks=[0,1].map(j=>{const x=el('button',{type:'button',class:'skpick'+(g.s?.[j]?'':' dflt'),'aria-label':`對手戰法${j+1}`},g.s?.[j]||'（依推薦補滿）');
+      x.onclick=()=>pickOppSkill(g,j);
       const nm=g.s?.[j];return el('label',{},el('span',{},`戰法${j+1}`),x,nm?lvSel(g.sl[nm],v=>{if(v===S.skLv)delete g.sl[nm];else g.sl[nm]=v},`${nm} 戰法等級`):null)});
     const inn=innateOf(g.n);
     const bm=el('select',{'aria-label':'對手兵學'},el('option',{value:'auto'},'兵學：依建議配滿'),el('option',{value:'manual'},'兵學：自己選'),el('option',{value:'off'},'兵學：不使用'));bm.value=g.bgMode;
