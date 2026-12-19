@@ -29,9 +29,9 @@ import {FAC_FULL} from '../slg/rules.js';const await_fac=FAC_FULL;
 // 指定紅度／等級／戰法／士氣的我方隊（兵學用建議配點）
 import {adviseBingaku} from '../slg/advisor.js';
 import {traitBattle,fullRedStats as FRS} from '../slg/engine.js';
-export function teamX(names,arm,skills,{lv=50,red={},tr=10000,morale=100}={}){
+export function teamX(names,arm,skills,{lv=50,red={},tr=10000,morale=100,bg=true}={}){
   const rd=Object.fromEntries(names.map(n=>[n,red[n]??5]));const st=names.map(n=>FRS(D,n,names,arm,lv,rd,FAC_FULL));
   const t=L.myTeam(names,arm,st,skills,tr,10,rd);t.morale=morale;
   const so=Object.fromEntries(names.map((n,i)=>[n,t.gens[i].skills.map(s=>s.name)]));
-  t.gens.forEach((g,i)=>{try{const b=adviseBingaku(KIT,D,g.n,rOf(g.n),so[g.n],st[i],{names,skillsOf:so});g.bg=b?compile(b.sel,rOf(g.n),rd[g.n],g.n):null}catch{}});
+  if(bg)t.gens.forEach((g,i)=>{try{const b=adviseBingaku(KIT,D,g.n,rOf(g.n),so[g.n],st[i],{names,skillsOf:so});g.bg=b?compile(b.sel,rOf(g.n),rd[g.n],g.n):null}catch{}});
   return t}
