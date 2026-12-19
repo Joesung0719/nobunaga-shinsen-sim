@@ -206,7 +206,7 @@ $('sort').onchange=e=>{S.sort=e.target.value;save();render()};
 $('q').oninput=()=>render();
 
 function renderGenerals(){
-  chips($('f1'),'季度',[['','全部'],['S1','S1'],['S2','S2'],['S3','S3'],['PK','PK'],['限定','限定'],...(D.preview?[['預告','新賽季預告']]:[])],'season');
+  chips($('f1'),'季度',[['','全部'],['S1','S1'],['S2','S2'],['S3','S3'],['PK','PK'],['限定','限定'],...(D.preview?[['預告','新賽季預告']]:[]),...(D.jisei?[['時勢','時勢武英（PK3）']]:[])],'season');
   const f2=$('f2');chips(f2,'勢力',[['','全部'],...FACTIONS.map(f=>[f,f])],'fac');
   f2.append(el('span',{class:'lbl',style:'margin-left:8px'},'稀有度'));
   for(const[k,t]of[['5','5★'],['4','4★'],['3','3★'],['2','2★'],['1','1★'],['','全部']]){const b=el('button',{class:'chip',type:'button','aria-pressed':String(S.r===k)},t);b.onclick=()=>{S.r=k;save();render()};f2.append(b)}
@@ -216,7 +216,7 @@ function renderGenerals(){
   for(const[k,t]of[['','全部'],...costs.map(c=>[String(c),String(c)])]){const b=el('button',{class:'chip',type:'button','aria-pressed':String(S.cost===k)},t);b.onclick=()=>{S.cost=k;save();render()};f3.append(b)}
   if(TAGS.length)chips($('f4'),'標籤',[['','全部'],...TAGS.map(t=>[t,t])],'tag');else $('f4').replaceChildren();
   const q=$('q').value.trim();
-  const list=[...G.values()].filter(g=>(!S.season||(S.season==='預告'?!!g.x?.pre:g.x?.season===S.season))&&(!S.fac||g.f===S.fac)&&(!S.r||g.r===+S.r)&&(!S.arm||armsOf(g.n)[S.arm]>0)&&(!S.cost||String(g.c)===S.cost)&&(!S.tag||tagsOf(g.n).includes(S.tag))&&(!q||g.n.includes(q)||innOf(g.n)?.includes(q)||teachOf(g.n)?.includes(q)||tagsOf(g.n).some(t=>t.includes(q))));
+  const list=S.season==='時勢'?[...G.values()].filter(g=>D.jisei?.gens?.[g.n]).map(g=>({...g,js:1})):[...G.values()].flatMap(g=>D.jisei?.gens?.[g.n]&&!S.season?[g,{...g,js:1}]:[g]).filter(g=>(!S.season||(S.season==='預告'?!!g.x?.pre:g.x?.season===S.season))&&(!S.fac||g.f===S.fac)&&(!S.r||g.r===+S.r)&&(!S.arm||armsOf(g.n)[S.arm]>0)&&(!S.cost||String(g.c)===S.cost)&&(!S.tag||tagsOf(g.n).includes(S.tag))&&(!q||g.n.includes(q)||innOf(g.n)?.includes(q)||teachOf(g.n)?.includes(q)||tagsOf(g.n).some(t=>t.includes(q))));
   const key=S.sort;
   list.sort((a,b)=>key==='name'?a.n.localeCompare(b.n,'zh-Hant'):key==='cost'?b.r-a.r||(b.c||0)-(a.c||0)||a.n.localeCompare(b.n,'zh-Hant'):(b.x?lv(b.x,key,50):-1)-(a.x?lv(a.x,key,50):-1));
   $('count').textContent=`${list.length} 名武將（${list.filter(g=>g.x).length} 名有屬性資料）`;
@@ -225,10 +225,10 @@ function renderGenerals(){
     const inn=innOf(g.n),v=g.x&&ST6.includes(key)?Math.round(lv(g.x,key,50)):null;
     const b=el('button',{class:`gc r${g.r}`,type:'button'},
       el('div',{class:'im'},g.img!=null?el('img',{src:artSrc(g.img),alt:'',loading:'lazy'}):g.n[0]),
-      el('div',{class:'c'},String(g.c??'?')),g.x?.pre?el('div',{class:'s pre',title:D.preview?.note||''},'預告'):g.x?.season?el('div',{class:'s'},g.x.season):null,
-      el('div',{class:'n'},g.n),
+      el('div',{class:'c'},String(g.c??'?')),g.js?el('div',{class:'s'},D.jisei.season):g.x?.pre?el('div',{class:'s pre',title:D.preview?.note||''},'預告'):g.x?.season?el('div',{class:'s'},g.x.season):null,
+      el('div',{class:'n'},g.js?g.n+'・時勢':g.n),
       el('div',{class:'m'},inn?kindBadge(inn):null,el('span',{},g.f||''),v!=null?el('span',{class:'v'},String(v)):null),g.x?el('div',{class:'m',style:'opacity:.8'},armStr(g.n)||'兵種—'):null);
-    b.onclick=()=>openGeneral(g.n);grid.append(b);
+    b.onclick=()=>openGeneral(g.n,g.js);grid.append(b);
   }
   $('list').replaceChildren(list.length?grid:el('div',{class:'empty'},'沒有符合的武將'));
 }
@@ -316,6 +316,15 @@ function profileBox(n){
     el('p',{class:'note'},'檔案與建議由說明文字推導（tools/profiles.mjs），單人視角；隊伍補位（補血、減傷、控制）另在組隊分析處理。'));
 }
 // 新賽季官方預告（land.json preview，來源 tools/pk_preview.txt）
+// 時勢武英（PK3 功鎮四國）：原武將的複製版，紅度照原卡（沒有原卡就白板），兵學 5 點，加特製戰法／特性
+function jiseiBox(n){
+  const J=D.jisei,j=J.gens[n],todo=k=>J.todo?.[k]?el('small',{class:'note'},`（引擎：${J.todo[k]}）`):null;
+  const row=([k,t])=>el('div',{class:'trait'},el('b',{},k),el('p',{},t==='戰法'?`獲得「${k}」：${D.skillText?.[k]?.text||''}（Lv10 數值與原版「${D.skillText?.[k]?.base}」相同；僅限${n}使用、獲得方式 時勢武英、賽季限定）`:t),todo(k));
+  return el('div',{class:'pv'},el('h4',{},`時勢武英・${J.season}`,el('span',{class:'tag'},'複製版')),
+    el('p',{class:'note',style:'margin:0'},J.rule),
+    el('h4',{},'特異強化（2 選 1）'),el('div',{class:'traits'},...j.sp.map(row)),
+    el('h4',{},'一般強化（4 選 2）'),el('div',{class:'traits'},...j.gen.map(row)));
+}
 function previewBox(n){
   const P=D.preview,p=P?.gens?.[n];if(!p)return null;
   const rows=[];
@@ -328,9 +337,9 @@ function previewBox(n){
     el('dl',{},...rows.flatMap(([k,v])=>[el('dt',{},k),el('dd',{},v)])),
     ...(P.teams||[]).filter(tm=>tm.gens.some(g=>g.n===n)).map(tm=>el('p',{class:'note',style:'margin:8px 0 0'},`官方陣容推薦 ${tm.id}（${tm.title}・Cost ${tm.cost}）：${tm.gens.map(g=>g.n+(g.lead?'（大將）':'')).join('、')}。完整戰法與兵學見組隊分析「新賽季預告」。`)));
 }
-function openGeneral(n){
-  const g=G.get(n);if(!g)return;const x=g.x;
-  history.replaceState(null,'',`#${encodeURIComponent(n)}`);
+function openGeneral(n,js){
+  const g=G.get(n);if(!g)return;const x=g.x;js=js&&!!D.jisei?.gens?.[n];
+  history.replaceState(null,'',`#${encodeURIComponent(n)}${js?'・時勢':''}`);
   const close=el('button',{class:'sh-x',type:'button','aria-label':'關閉'},'×');close.onclick=()=>dlg.close();
   const bars=el('div');
   let L=50;
@@ -350,10 +359,11 @@ function openGeneral(n){
   dlg.replaceChildren(
     el('div',{class:'sh-top'},close,
       el('div',{class:`sh-pic r${g.r}`},g.img!=null?el('img',{src:artSrc(g.img),alt:n}):n[0]),
-      el('div',{},el('h2',{class:'sh-name'},n),
-        el('div',{class:'badges'},el('span',{class:'badge gold'},`${g.r}★`),el('span',{class:'badge'},`Cost ${g.c??'?'}`),g.f?el('span',{class:'badge'},g.f):null,x?.season?el('span',{class:'badge'},x.season):null,x?.pre?el('span',{class:'badge gold',title:D.preview?.note||''},'預告・以上線為準'):null,D.preview?.gens?.[n]?.house?el('span',{class:'badge'},D.preview.gens[n].house):null,armStr(n)?el('span',{class:'badge'},`兵種 ${armStr(n)}`):null,...tagsOf(n).map(t=>el('span',{class:'badge'},t))),
+      el('div',{},el('h2',{class:'sh-name'},js?n+'・時勢':n),
+        el('div',{class:'badges'},el('span',{class:'badge gold'},`${g.r}★`),el('span',{class:'badge'},`Cost ${g.c??'?'}`),g.f?el('span',{class:'badge'},g.f):null,js?el('span',{class:'badge gold'},'時勢武英・'+D.jisei.season):x?.season?el('span',{class:'badge'},x.season):null,x?.pre?el('span',{class:'badge gold',title:D.preview?.note||''},'預告・以上線為準'):null,D.preview?.gens?.[n]?.house?el('span',{class:'badge'},D.preview.gens[n].house):null,armStr(n)?el('span',{class:'badge'},`兵種 ${armStr(n)}`):null,...tagsOf(n).map(t=>el('span',{class:'badge'},t))),
         x?el('div',{class:'lvsw'},'等級',lvIn,lvB):null,bars)),
     el('div',{class:'sh-body'},
+      js?jiseiBox(n):null,
       previewBox(n),
       el('div',{},el('h4',{},'特性'),traits),
       el('div',{},el('h4',{},'固有戰法'),inn?skillCard(inn,{withHolders:false}):el('p',{class:'note'},'尚未收集')),
@@ -365,7 +375,7 @@ function openGeneral(n){
 }
 
 render();
-const h=decodeURIComponent(location.hash.slice(1));if(h&&G.has(h))openGeneral(h);
+const h=decodeURIComponent(location.hash.slice(1));if(h&&G.has(h))openGeneral(h);else if(h.endsWith('・時勢')&&G.has(h.slice(0,-3)))openGeneral(h.slice(0,-3),1);
 </script>
 <script src="site-nav.js?v=8" data-page="generals"></script>
 <script src="enhance.js?v=5" data-page="generals"></script>
