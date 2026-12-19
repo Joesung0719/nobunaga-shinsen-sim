@@ -15,7 +15,7 @@
 //            已含發動機率、傷害率、目標數、控制、增益）；
 //   再依這一隊調整：干擾（控制狀態隊內補位、同種重複打折、快手優先）、受哪項屬性影響（本隊該屬性最高者加成）、
 //   勢力／一門（來源武將同勢力、同標籤略加分）、等級紅度（紅度低偏好發動率高、不用準備；紅度高才吃準備型）。
-import {parseSkill,innateOf} from './engine.js?v=71';
+import {parseSkill,innateOf} from './engine.js?v=72';
 import {facsOf as facsOfR,facTypeOf,armTraits,bossText,FEMALE as FEMALE_R,ARM_NAME} from './rules.js?v=2';
 
 // 權重（2026-11-21）：基礎分是模擬強度，其餘是官方大名錄編制校正的倍率。校正方式：用官方 123 隊的偶數號隊伍座標下降調整、奇數號隊伍檢驗（留出測試），
@@ -34,7 +34,7 @@ export function makeKit(D,{power={},tags={},pulls=()=>1000,field={},official=[]}
   const grade=s=>D.skillText?.[s]?.g||D.skills?.[s];
   const A2=new Set(['百煉成鋼','奮鬥']);
   const count=s=>{const g=grade(s);return g==='B'?3:A2.has(s)?2:1};
-  const usable=s=>{const p=ps(s);return p.modeled==='text'&&['主動','突擊','指揮','被動','兵種'].includes(p.kind)&&(!INN.has(s)||!!SRC[s])};   // 4★（A級）武將的固有戰法同時是傳授戰法（官方編制有人帶矢石飛交、槍彈正…）；金將固有仍不可傳授（POOL 來自 SRC，每人另外排除自己的固有）
+  const usable=s=>{if(D.skillText?.[s]?.only)return false;const p=ps(s);return p.modeled==='text'&&['主動','突擊','指揮','被動','兵種'].includes(p.kind)&&(!INN.has(s)||!!SRC[s])};   // 4★（A級）武將的固有戰法同時是傳授戰法（官方編制有人帶矢石飛交、槍彈正…）；金將固有仍不可傳授（POOL 來自 SRC，每人另外排除自己的固有）
   // 兵種技有些（三河武士、越後先手組…）資料裡沒有傳授來源武將，仍列入候選（來源待補，不計抽數）
   // 官方編制（official.json）出現過、但資料庫還沒有「來源武將」的戰法（直言極諫、立身之志、追亡逐北…）也列入候選（來源待補，不計抽數，數量 1）
   const OFS=new Set(official.flatMap(t=>t.gens.flatMap(g=>g.s)).filter(Boolean));

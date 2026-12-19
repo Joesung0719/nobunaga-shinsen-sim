@@ -495,9 +495,9 @@ input[type=range]{accent-color:var(--gold)}
 
 <script type="module">
 import {TREES,DIRS,RULE,capOf,dirOf,hasTree,cleanSel,pointsUsed,summary as bgSummary,compile as bgCompile,BASE_TEXT} from './slg/bingaku.js?v=11';
-import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=71';
+import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=72';
 import {rollGear,gearBonus,GEAR_OPTIONS,traitStatus} from './slg/equipment.js?v=4';
-import {makeKit} from './slg/teamlib.js?v=10';
+import {makeKit} from './slg/teamlib.js?v=11';
 import {traitFx as traitFxR,armLevel as armLevelR,facsOf as facsOfR,coopPct,FAC_FULL,bossText} from './slg/rules.js?v=2';
 import {adviseBingaku,advisePoints,armReason} from './slg/advisor.js?v=5';
 import {makeAI,aiSearch as aiSearchCore,makePool,allowedArms,armTraits} from './slg/aisearch.js?v=4';
@@ -1191,7 +1191,7 @@ const KLABEL={兵種:'兵種＆陣型'};
 const KCOL={指揮:'#5b8fd8',主動:'#d0573c',突擊:'#e3923a',被動:'#4fae7f',兵種:'#a771f0',內政:'#8d8370'};
 const kindOf=n=>D.kind?.[n]||null;
 const kindBadge=n=>{const k=kindOf(n);return el('span',{class:'kb',style:k?`background:${KCOL[k]}`:'',title:k?KLABEL[k]||k:'類型未知'},k?k[0]:'？')};
-const SKILL_POOL=SKILLS.filter(([n])=>kindOf(n)!=='內政');
+const SKILL_POOL=SKILLS.filter(([n])=>kindOf(n)!=='內政'&&!D.skillText?.[n]?.only);   // 「•拓」（時勢武英）另外處理：只有該武將的時勢版選了才出現
 const GLV=50,MAX_GLV=50;   // 武將等級預設 Lv50（每人可改，1～50）
 const lvOf=m=>m.lv||GLV;
 function normTeam(my){
@@ -1292,7 +1292,7 @@ function pickGeneral(i){
           el('div',{class:'c'},String(g.c??'?')),x?.season?el('div',{class:'s'},x.season):g.garrison?el('div',{class:'s'},'守將'):null,
           el('div',{class:'n'},g.n));
         if(taken.has(g.n)&&g.n!==m.n)b.disabled=true;
-        b.onclick=()=>{if(m.n!==g.n){m.bg=null;m.sl={}}m.n=g.n;m.s=m.s.map(s=>s===innateOf(m.n)?'':s);trimStock();save();dlg.close();renderBuilder()};
+        b.onclick=()=>{if(m.n!==g.n){m.bg=null;m.sl={};delete m.ss}m.n=g.n;m.s=m.s.map(s=>s===innateOf(m.n)?'':s);trimStock();save();dlg.close();renderBuilder()};
         grid.append(b);
       }
       body.replaceChildren(list.length?grid:el('div',{class:'empty'},'沒有符合的武將'));
@@ -1319,12 +1319,12 @@ function pickSkill(i,j){
     function draw(){
       UI.kind=gk();S.ui=UI;save();
       const kf=UI.kind,t=q.value.trim();
-      const list=SKILL_POOL.filter(([n])=>{const k=kindOf(n);return(!kf||(kf==='?'?!k:k===kf))&&(!t||n.includes(t))})
+      const list=[...SKILLS.filter(([n])=>D.skillText?.[n]?.only===m.n&&m.ss?.includes(n)),...SKILL_POOL].filter(([n])=>{const k=kindOf(n);return(!kf||(kf==='?'?!k:k===kf))&&(!t||n.includes(t))})
         .sort((a,b)=>GRADE_ORDER.indexOf(a[1])-GRADE_ORDER.indexOf(b[1])||(D.skillText?.[b[0]]?1:0)-(D.skillText?.[a[0]]?1:0)||a[0].localeCompare(b[0],'zh-Hant'));
       const box=el('div',{class:'slist'});
       if(cur)box.append(Object.assign(el('button',{class:'sbtn',type:'button'},`移除「${cur}」`),{onclick:()=>{delete m.sl[cur];m.s[j]='';save();dlg.close();renderBuilder()}}));
-      for(const[n]of list){const left=KIT.count(n)-(all[n]||0);
-        box.append(skillRow(n,used.has(n)||left<=0,()=>{if(cur)delete m.sl[cur];m.s[j]=n;save();dlg.close();renderBuilder()},`庫存剩 ${Math.max(0,left)}／${KIT.count(n)}${left<=0&&!used.has(n)?'（已被其他位置用掉）':''}`))}
+      for(const[n]of list){const left=D.skillText?.[n]?.only?1:KIT.count(n)-(all[n]||0);
+        box.append(skillRow(n,used.has(n)||left<=0,()=>{if(cur)delete m.sl[cur];m.s[j]=n;save();dlg.close();renderBuilder()},D.skillText?.[n]?.only?`時勢武英專屬（${D.jisei?.season||''}）`:`庫存剩 ${Math.max(0,left)}／${KIT.count(n)}${left<=0&&!used.has(n)?'（已被其他位置用掉）':''}`))}
       body.replaceChildren(list.length?box:el('div',{class:'empty'},'沒有符合的戰法'));
     }
     draw();
@@ -1433,6 +1433,25 @@ function bingakuPanel(m,r,rerender=renderBuilder){
 }
 // 裝備（珍品）：玩家指定每件要哪些屬性與特技，數值先依實測範圍隨機擲、可再手改（珍品屬性總和約 8～13、單項至少 2.5）。只算武勇／智略／統率／速度與已建模的特技，政務、魅力只顯示。
 const GEAR_SLOTS=['武器','防具','坐騎','家寶'];
+// 時勢武英（PK3 功鎮四國）：複製原武將（紅度照原卡，沒有就白板 0 紅），兵學 5 點，特異強化 2 選 1＋一般強化 4 選 2（2026-12-19 Joe）
+function jiseiPanel(m){
+  const J=D.jisei?.gens?.[m.n];if(!J)return null;
+  const on=!!m.ss?.length,box=el('details',{class:'bg'});if(on)box.open=true;
+  const sp=on?m.ss.find(x=>J.sp.some(([n])=>n===x)):null,gn=on?m.ss.filter(x=>J.gen.some(([n])=>n===x)):[];
+  const set=(a,b)=>{const old=m.ss||[];m.ss=[a,...b].filter(Boolean);for(const[n]of J.sp)if(D.skillText?.[n]?.only&&old.includes(n)&&!m.ss.includes(n))m.s=m.s.map(x=>x===n?'':x);save();renderBuilder()};
+  const tg=el('input',{type:'checkbox'});tg.checked=on;
+  tg.onchange=()=>{if(tg.checked){const d=J.def||{sp:J.sp[0][0],gen:J.gen.slice(0,2).map(x=>x[0])};set(d.sp,d.gen)}else{for(const[n]of J.sp)m.s=m.s.map(x=>x===n?'':x);delete m.ss;save();renderBuilder()}};
+  box.append(el('summary',{},`時勢武英（${D.jisei.season}）${on?'：'+m.ss.join('、'):'：未使用'}`),
+    el('label',{class:'note'},tg,' 用時勢版（複製原卡：紅度照上面設定，沒有原卡就設 0 紅；兵學 5 點）'));
+  if(on){const todo=n=>D.jisei.todo?.[n]?el('small',{class:'note'},`（${D.jisei.todo[n]}）`):null;
+    const row=(n,t,checked,dis,onc,type)=>{const c=el('input',{type,name:type==='radio'?'jsp'+m.n:undefined});c.checked=checked;c.disabled=dis;c.onchange=onc;
+      return el('label',{style:'display:block;margin:2px 0'},c,' ',el('b',{},n),'：',t==='戰法'?`獲得「${n}」（Lv10 數值同原版「${D.skillText?.[n]?.base}」，裝在傳承欄）`:t,todo(n))};
+    box.append(el('div',{},el('small',{},'特異強化（2 選 1）')),...J.sp.map(([n,t])=>row(n,t,sp===n,false,()=>set(n,gn),'radio')),
+      el('div',{},el('small',{},'一般強化（4 選 2）')),...J.gen.map(([n,t])=>row(n,t,gn.includes(n),!gn.includes(n)&&gn.length>=2,e=>set(sp,e.target.checked?[...gn,n]:gn.filter(x=>x!==n)),'checkbox')),
+      el('small',{class:'note'},'屬性強化（勤學、迅猛、提格、練兵）在戰鬥開場才加，上面屬性條沒有算進去。'));
+    if(sp&&D.skillText?.[sp]?.only&&!m.s.includes(sp))box.append(el('small',{class:'note'},`記得在傳承欄裝上「${sp}」。`))}
+  return box;
+}
 function gearPanel(m){
   const want=m.gearWant||(m.gearWant={}),open=gearOpen.has(m.n);
   const box=el('details',{class:'bg'});if(open)box.open=true;box.ontoggle=()=>{box.open?gearOpen.add(m.n):gearOpen.delete(m.n)};
@@ -1463,8 +1482,8 @@ function renderBuilder(){
     const hero=el('button',{class:`hero r${g.r}`,type:'button','aria-label':`更換武將（目前：${m.n}）`},
       g.img!=null?el('img',{src:artSrc(g.img),alt:''}):el('div',{class:'ph'},g.n[0]),
       el('span',{class:'tag role'+(i===0?' boss':'')},i===0?'大將':'副將'),
-      x?.season?el('span',{class:'tag season'},x.season):null,
-      el('span',{class:'cost'},String(g.c??'?')),el('span',{class:'swap'},'更換'),
+      m.ss?.length?el('span',{class:'tag season',title:'時勢武英'},D.jisei.season):x?.season?el('span',{class:'tag season'},x.season):null,
+      el('span',{class:'cost'},String(m.ss?.includes('提格')?(+g.c||0)+1:g.c??'?')),el('span',{class:'swap'},'更換'),
       el('span',{class:'nm'},el('b',{},m.n),el('span',{},x?`${x.f}`:g.garrison?'守將':'')));
     hero.onclick=()=>pickGeneral(i);
     const reds=el('div',{class:'reds',role:'group','aria-label':'紅度'});
@@ -1483,7 +1502,7 @@ function renderBuilder(){
     tr.onchange=()=>{m.t=Math.max(1,Math.round(+tr.value)||10000);save();renderBuilder();renderArmy()};
     const tnote=m.t>10000?'超過遊戲每人上限 1 萬（測試用）':lvOf(m)<20?'未滿 Lv20，兵學未開':'';
     box.append(el('div',{class:'slot'+(i===0?' boss':'')},hero,el('div',{class:'body'},
-      reds,el('div',{class:'troopln'},el('label',{},'等級 Lv',lvIn),el('label',{},'兵量',tr),tnote?el('small',{class:'note'},tnote):null),statBars(m,bonus.pct),skills,traitTiles(m),bingakuPanel(m,g.r),gearPanel(m))));
+      reds,el('div',{class:'troopln'},el('label',{},'等級 Lv',lvIn),el('label',{},'兵量',tr),tnote?el('small',{class:'note'},tnote):null),statBars(m,bonus.pct),skills,jiseiPanel(m),traitTiles(m),bingakuPanel(m,g.r),gearPanel(m))));
   });
   renderTeamBar(bonus);renderTeams();renderStock();renderLvBar();renderAdvice();
 }
@@ -1517,7 +1536,7 @@ const ALLN=Object.keys(D.stats||{}).filter(n=>D.stats[n].c).sort((a,b)=>D.stats[
 const costOf=n=>+D.stats?.[n]?.c||0;
 const mkMy=(names,arm,fac)=>({gens:names.map(n=>({n,s:['',''],t:10000,red:0,pts:{},sl:{}})),arm:arm||'騎',fac:{...(fac||S.my.fac)}});
 function usedAll(skip){const u={};S.teams.forEach((t,ti)=>t.gens.forEach((m,gi)=>m.s.forEach((x,j)=>{if(!x||(skip&&skip[0]===ti&&skip[1]===gi&&skip[2]===j))return;u[x]=(u[x]||0)+1})));return u}
-function trimStock(){const u={};for(const t of S.teams)for(const m of t.gens)m.s=m.s.map(x=>{if(!x)return x;if(x===innateOf(m.n)||(u[x]||0)>=KIT.count(x)){delete m.sl[x];return ''}u[x]=(u[x]||0)+1;return x})}
+function trimStock(){const u={};for(const t of S.teams)for(const m of t.gens)m.s=m.s.map(x=>{if(!x)return x;if(D.skillText?.[x]?.only){if(D.skillText[x].only===m.n&&m.ss?.includes(x))return x;delete m.sl[x];return ''}if(x===innateOf(m.n)||(u[x]||0)>=KIT.count(x)){delete m.sl[x];return ''}u[x]=(u[x]||0)+1;return x})}
 const WHY={};
 // 依推薦補滿空的戰法格（保留自選，庫存跨隊扣）；reset＝全部重推薦
 function autofill(ti,reset){
@@ -1551,7 +1570,7 @@ function renderTeams(){
 }
 function resourceOf(my){let x=0;for(const m of my.gens){x+=pulls(m.n)*(1+(m.red||0));for(const s of m.s){if(!s)continue;const p=KIT.srcPull(s);if(isFinite(p)&&p<1e8)x+=p}}return x}
 function renderStock(){
-  const u=usedAll(),st=Object.keys(u).sort((a,b)=>(KIT.count(a)-u[a])-(KIT.count(b)-u[b])||a.localeCompare(b,'zh-Hant'));
+  const u=usedAll(),st=Object.keys(u).filter(x=>!D.skillText?.[x]?.only).sort((a,b)=>(KIT.count(a)-u[a])-(KIT.count(b)-u[b])||a.localeCompare(b,'zh-Hant'));
   const tot=S.teams.reduce((a,t)=>a+resourceOf(t),0);
   const box=$('stock');box.replaceChildren(el('b',{},'戰法庫存（全帳號共用，裝上就扣 1，跨隊也算）：'),
     ...(st.length?st.map(x=>el('span',{class:'tag'+(KIT.count(x)-u[x]<0?' warn':'')},`${x} 剩 ${KIT.count(x)-u[x]}／${KIT.count(x)}`)):[el('span',{class:'note'},'目前沒有裝任何傳承戰法')]),
@@ -1607,7 +1626,7 @@ function buildMine(my){   // 用組隊頁的最終屬性（配點、設施、特
   const calc=calcOf(my),names=my.gens.map(m=>m.n),red=Object.fromEntries(my.gens.map(m=>[m.n,m.red||0])),tb=traitBattle(D,names,red);
   return{name:names[0]+'隊',side:0,arm:my.arm,study:my.study??5,terrain:'平',morale:my.morale??100,gens:my.gens.map((m,i)=>({n:m.n,lv:lvOf(m),tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,f:D.stats?.[m.n]?.f,
     st:calc[i]||fullRedStats(D,m.n,names,my.arm,lvOf(m),red,my.fac),gear:m.gear?gearBonus(m.gear,m.n):null,kaho:m.gear?gearBonus(m.gear.filter(x=>x.slot==='家寶'),m.n):null,gearN:m.gear?m.gear.filter(x=>x.trait?.n).length:0,chr:(c=>c?c[0]+c[1]*(lvOf(m)-1):80)(D.stats?.[m.n]?.st?.魅力)+(m.gear||[]).reduce((a,x)=>a+(x.attrs?.魅力||0),0),troops:m.t,max:m.t,
-    skills:[innateOf(m.n),...m.s].filter(Boolean).map(n=>KIT.ps(n,lvlOf(m,n))),bg:lvOf(m)<20?null:bgCompile(m.bg,ROSTER.get(m.n)?.r,m.red||0,m.n)}))};   // 兵學 Lv20 才開
+    skills:[innateOf(m.n),...m.s].filter(Boolean).map(n=>KIT.ps(n,lvlOf(m,n))),ss:m.ss,bg:lvOf(m)<20?null:bgCompile(m.bg,ROSTER.get(m.n)?.r,m.red||0,m.n)}))};   // 兵學 Lv20 才開
 }
 // 只給武將名／紅度的隊伍（對手、搭配建議候選）：Lv50、戰法依推薦補滿、戰法預設等級
 function buildAuto(spec,side,troops,arm0,o={}){   // o.bg：兵學依建議配滿（我方 AI 配隊用）；o.sk：戰法等級（預設 S.skLv）
