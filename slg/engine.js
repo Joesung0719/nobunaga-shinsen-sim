@@ -271,7 +271,7 @@ export const BOSSFX={
   末世道者:s=>{s.fx.open.v*=1.1},                                   // 武勇降低縮短為 4 回合
   信義貫徹:s=>{if(s.fx?.cast)s.fx.cast.ally=1},                     // 額外使一名友軍獲得離反（同數值、同回合，2026-12-09 戰報：大祝鶴吃到 15%）
   掃疑平亂:s=>{s.fx.cast.p=Math.min(1,s.fx.cast.p*1.1)},            // 優先選武勇較高的友軍
-  一心一德:s=>{},   // 治療時目標武勇、智略 +3→6（CASTX 依 bossOn）
+  一心一德:s=>{},   // 治療時目標武勇、智略 +3→6，持續 1 回合（CASTX 依 bossOn；2026-10-14 官方調整圖）
   綱紀肅清:s=>{},   // 目標已威壓時再疲弊 2 回合（CASTX 依 bossOn）
   樽俎折衝:s=>{s.fx.open.p=Math.min(1,s.fx.open.p*1.1)},            // 分擔比例 7%
   傲岸不遜:s=>{},   // 另使目標普攻傷害降低 15→30%（CASTX 依 bossOn）
@@ -717,7 +717,7 @@ export function battle(A,B,R=Math.random){
     掩護射擊:({t,i,g,tg,sk})=>{const j=pickN(aliveIdx(t).filter(x=>x!==i),1,R)[0];if(j!=null){const m=t.gens[j];timed(m,'evade',hiAt(sk,15,30),1);m.cover={by:i,a:hiAt(sk,81,162)/100*qsf((g.b.武勇+g.b.統率)/2),until:round,name:sk.name};tg.push({side:t.side,i:j,status:'規避、掩護'})}},
     回山倒海:({t,ti,i,g,e,tg,sk})=>{const h=tg.find(h=>h.side===e.side&&h.v!=null);if(h){const d=e.gens[h.i];if(d.troops>0&&!d.dots.some(x=>x.name===sk.name)){d.dots.push({name:sk.name,kd:'潰走',t,ti,i,v:hiAt(sk,47,94)/100,dtype:'兵刃',until:round+2,from:round});h.status='潰走'}}},
     怪力無雙:({t,i,g,e,tg})=>{if(tg.some(h=>h.side===e.side&&h.v!=null&&e.gens[h.i].troops<=0)){timed(g,'pierce',30,2);tg.push({side:t.side,i,status:'破陣'})}},   // 破陣幅度沒寫，假設 30%
-    一心一德:({t,g,tg,sk})=>{for(const h of tg)if(h.side===t.side&&h.heal!=null){const m=t.gens[h.i];m.rest={rate:hiAt(sk,38,76)/100,until:round+1,src:g,name:sk.name};if(sk.bossOn){const v=hiAt(sk,3,6)*qsf(g.b.智略);stUp(m,'武勇',v,2);stUp(m,'智略',v,2)}}},
+    一心一德:({t,g,tg,sk})=>{for(const h of tg)if(h.side===t.side&&h.heal!=null){const m=t.gens[h.i];m.rest={rate:hiAt(sk,38,76)/100,until:round+1,src:g,name:sk.name};if(sk.bossOn){const v=hiAt(sk,3,6)*qsf(g.b.智略);stUp(m,'武勇',v,1);stUp(m,'智略',v,1)}}},
     傲岸不遜:({t,i,g,e,tg,sk})=>{for(const h of tg)if(h.side===e.side&&h.v!=null){const d=e.gens[h.i];d.tn={until:round,to:i};timed(d,'weakRush',hiAt(sk,15,30)*qsf(g.b.統率),2);if(sk.bossOn)timed(d,'weakAtk',hiAt(sk,15,30)*qsf(g.b.統率),2)}},
     生死一顧:({i,e})=>{for(const j of aliveIdx(e))e.gens[j].tn={until:round,to:i}},
     鐵炮猛擊:({e,tg,sk})=>{for(const h of tg)if(h.side===e.side&&h.v!=null)timed(e.gens[h.i],'weak',hiAt(sk,6,12),2)},

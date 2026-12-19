@@ -1,5 +1,5 @@
 // AI 配隊的平行運算 Worker：載入資料、建隊、打模擬。由 slg/aisearch.js 的 makePool 驅動。
-import {makeKit} from './teamlib.js?v=13';
+import {makeKit} from './teamlib.js?v=14';
 import {makeAI} from './aisearch.js?v=4';
 let AI=null,T=null,RED=5,ready=null;
 const J=f=>fetch(new URL('../'+f,import.meta.url),{cache:'no-cache'}).then(r=>r.json()).catch(()=>null);
