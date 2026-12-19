@@ -308,7 +308,7 @@ const INNFIX={
   肥前之熊:s=>{s.fx={open:{t:'hizen',p:hi(15,30)/100,dmg:hi(35,70)/100}}},   // 受兵刃傷害時機率反打敵軍群體（存活友軍越少機率越低）
   破竹之勢:s=>{s.buf=[...(s.buf||[]),{k:'critDmg',v:hi(15,30),to:'self',n:0,r:99}];s.fx={open:{t:'hachiku',v:hi(2.5,5),max:10}}},   // 會心傷害 +30%；每次會心後再 +5%（最多 10 次）
   比翼連理:s=>{s.dmg*=1.3},                                           // 受積攢治療量影響（期望值 +30%）
-  月華鶴影:s=>{s.fx={open:{t:'gekka',v:hi(12.5,25)}}},                 // 友軍每被普攻 4 次自身會心 +25%（最多 2 次）
+  月華鶴影:s=>{s.fx={open:{t:'gekka',v:hi(12.5,25)}};s.each=false;s.react=true},   // 友軍群體(2人)每被普攻一次，35% 對敵群體兵刃傷害（反應觸發，不是每回合）；友軍每被普攻 4 次自身會心 +25%（最多 2 次）
   天神山殘照:s=>{s.afterAtk=hi(25,50)/100;s.buf=[];s.fx={open:{t:'tenjin',v:hi(30,60),rounds:4}}},   // 普攻後機率謀略傷害；前 4 回合武勇智略遞減加成；第 5 回合混亂智略最高友軍
   鈴鳴:s=>{s.lowHalf=1},
   // 2026-11-30 對照實際戰報（山本勘助／飯富虎昌／阿市 vs 五級守軍）：
@@ -1260,7 +1260,7 @@ export function battle(A,B,R=Math.random){
         if(h)for(let mi=0;mi<t.gens.length;mi++){const m=t.gens[mi];if(m===g||m.troops<=0)continue;for(const s of m.skills){const o=s.fx?.open;   // 南予智將：自己以外的友軍普攻後機率謀略傷害
           if(o?.t==='nanyo'&&R()<o.p){const al=aliveIdx(e);if(al.length){const h3=hit(t,ti,mi,e,al[Math.floor(R()*al.length)],o.dmg,'謀略','指揮');if(h3)ev({type:'skill',side:t.side,i:mi,skill:s.name,kind:s.kind,tg:[h3]})}}}}
         if(h&&!h.shield&&e.gens[j].troops>0&&e.gens[j].q==='氣勢崩摧'&&R()<.5){for(const k of['武勇','智略']){g.b[k]-=18;g.sb.push({k,v:-18,until:round})}ev({type:'skill',side:e.side,i:j,skill:'氣勢崩摧',kind:BG,tg:[{side:t.side,i,status:'武勇、智略 -18'}]})}   // 兵學奇：受普攻時 50% 使攻擊者武勇智略 -18，1 回合
-        if(h){e.gens[j].hitBy={round,i};for(const m of e.gens){const gx=m.ix?.gk2;if(gx&&gx.includes(j))m.ix.gkc=(m.ix.gkc||0)+1}}
+        if(h){e.gens[j].hitBy={round,i};for(const[mi,m]of e.gens.entries()){const gx=m.ix?.gk2;if(gx&&gx.includes(j)){m.ix.gkc=(m.ix.gkc||0)+1;if(m.troops>0&&g.troops>0){const sk=m.skills.find(x=>x.react&&x.fx?.open?.t==='gekka');if(sk&&R()<sk.rate)useSkill(e,1-ti,mi,sk)}}}}   // 月華鶴影：友軍被普攻時 35% 反應出手
         if(h&&!h.shield&&!h.evade){const dj=e.gens[j];
           if(t.ak){const a=t.ak;   // 兵種技：普攻造成傷害後（母衣武者 易傷疊加、伊賀忍者 密報、越後先手組 上杉謙信統領）
             if(a.t==='horo'&&dj.tm.filter(x=>x.horo&&x.until>=round).length<a.max)dj.tm.push({k:'expose',v:a.lord?a.lordV:a.v,until:99,horo:1,why:`兵種技【${a.name}】`});
