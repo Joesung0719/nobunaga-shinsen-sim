@@ -118,7 +118,7 @@ const SKFX={
   縱橫馳突:()=>({cast:{t:'combo',imm:true}}),
   前後夾擊:()=>({cast:{t:'combo',ally:true}}),
   氣炎萬丈:()=>({open:{t:'seal',n:2,p:hi(35,70)/100,dec:hi(7,14)/100,rounds:3}}),
-  深謀遠慮:()=>({open:{t:'weak',n:2,v:hi(14,28),rounds:3}}),
+  深謀遠慮:()=>({open:{t:'weak',n:2,v:hi(15,30),rounds:3}}),   // 2026-11-11 調整：28→30%
   一領具足:()=>({open:{t:'taken',v:hi(6,12),rounds:2}}),
   罵詈雜言:()=>({open:{t:'taunt',p:hi(45,90)/100,rounds:3,self:hi(25,50)}}),
   氣勢沖天:()=>({open:{t:'shiten',v:hi(15,30),rounds:4}}),
@@ -144,7 +144,7 @@ const SKFX={
   風林火山:()=>({open:{t:'fuurin',wind:hi(11,22),lin:hi(46,92)/100,fire:hi(78,156)/100,mount:hi(11,22)}}),
   伊達風采:()=>({open:{t:'date',r:hi(46,92)/100,st:hi(2.5,5),br:hi(67,134)/100}}),   // 計數算政宗自己造成的所有兵刃／謀略傷害（普攻、戰法、兵種技），不只風采本身
   松柏之操:()=>({open:{t:'matsu',v:hi(7.5,15)}}),   // 只模擬大將非自帶主動發動率；副將減傷沒模擬
-  武田之赤備:()=>({open:{t:'akabe',crit:hi(10,20),p:hi(12.5,25)/100,rate:hi(69,138)/100,dec:hi(7.5,15)}}),
+  武田之赤備:()=>({open:{t:'akabe',crit:hi(10,20),p:hi(15,30)/100,rate:hi(76,152)/100,dec:hi(7.5,15)}}),   // 2026-11-11 調整：機率 25→30%、傷害率 138→152%、統率降低受武勇影響
   軍神:()=>({open:{t:'kenshin',p:hi(33,66)/100,v:hi(5,10),full:hi(80,160)}}),
   百萬一心:()=>({open:{t:'mouri',pAll:hi(7.5,15)/100,p:hi(15,30)/100}}),
   鬼若子:()=>({open:{t:'kijiko',p:hi(20,40)/100,st:hi(9,18)}}),   // 2026-11-11 官方調整：我軍全體、Lv10 40% 連擊＋18 統率；Lv1 未公布，先假設一半
@@ -225,7 +225,7 @@ export const BOSSFX={
   智者樂水:s=>{s.chisha=hi(15,30)/100},                             // 我軍全體首回合分攤受到的傷害（hit() 裡把首回合傷害平均分給存活的我軍）
   千成瓢簞:s=>{if(s.regen)s.regen.pAll=.70},                       // 治療我軍全體的機率 35%→70%
   如水:s=>{s.rate=Math.min(1,s.rate+.15)},                          // 造成傷害的機率 +15%
-  武田之赤備:s=>{s.fx.open.p+=.10},                                 // 赤備突擊機率 +10%
+  武田之赤備:s=>{s.fx.open.p+=.12},                                 // 赤備突擊機率 +12%（2026-11-11 調整，原 +10%）
   越後二天:s=>{s.dmg*=1+.2/1.5},                                    // 額外一擊 50%→70%（期望傷害換算）
   百萬一心:s=>{s.fx.open.pAll=.35},                                 // 選敵軍全體 15%→35%
   古今獨步:s=>{s.fx.open.max=10},                                   // 離反疊加 8→10 次
@@ -246,7 +246,8 @@ export const BOSSFX={
   軍神:s=>{s.fx.open.boss=1},                                       // 每回合行動前額外蓄力 1 次
   // 以下需要新機制的，先換算成期望值（2026-11-24，之後有戰報再校正）
   方今之時:s=>{if(s.dot)s.dot.v*=1.1},                              // 持續狀態無法移除（期望值：持續傷害 +10%）
-  新生:s=>{s.regen={self:true,n:1,rate:.65*.4}},                    // 敵軍兵力 <70% 後每回合治療 65%（約 4 成回合生效）
+  新生:s=>{s.regen={self:true,n:1,rate:.70,st:'shinsei'}},
+  天下御免:s=>{if(s.dmg)s.dmg*=248/208},                            // 大將技：傷害率增加至 248%（2026-11-11 調整）          // 2026-11-11 調整：恢復兵力不需條件；自身兵力不為全場最高時改受統率影響
   三河魂:s=>{s.bossTm=[{k:'takenAtkRush',v:20,p:1}]},               // 被普攻時 80% 由武勇最高友軍援護（換算：自身受普攻傷害 -20%）
   風林火山:s=>{const o=s.fx.open;o.wind*=1.1;o.mount*=1.1;o.lin*=1.1;o.fire*=1.1},   // 選中更多目標 +25%（期望值 +10%）
   表裡比興:s=>{s.dmg*=1.03},                                        // 混亂目標分擔 3% 傷害
@@ -316,7 +317,9 @@ const INNFIX={
   甲山猛虎:s=>{s.sealDmg=hi(68,136)/100},                               // 目標已處於封擊 → 傷害率 136%（戰報：氣炎萬丈的封擊也算）
   千軍辟易:s=>{s.status={p:hi(17.5,35)/100,k:['威壓'],dur:1,on:['封擊','無策']}},   // 只對處於封擊或無策的目標判定威壓                                               // 我軍兵力 <50% 且低於敵軍時機率減半
   一念亂志:s=>{s.from=3;s.dec=hi(2.5,5)/100;s.dmg*=1.35},              // 第 3 回合起、每回合機率遞減；35% 武勇更高友軍同時出手（期望值）
-  智者樂水:s=>{s.buf=[];s.fx={open:{t:'chisha',v:hi(9,18),up:hi(12,24)}}},
+  智者樂水:s=>{s.buf=[];s.fx={open:{t:'chisha',v:hi(11,22),up:hi(13,26)}}},   // 2026-11-11 調整：18→22%、24→26%
+  新生:s=>{delete s.heal;delete s.healSelf;s.buf=[{k:'dmg',v:hi(7,14),to:'grp',n:2,r:99}];s.buffOnly=true;s.modeled='text';s.regen={self:true,n:1,rate:.70,cond:'e70'}},                 // 2026-11-11 調整：回合結束時敵方總兵力首次低於 70% 後，自身每回合行動時恢復兵力（治療率 70%，受智略）；大將技見 BOSSFX
+  天下御免:s=>{delete s.status},                                         // 2026-11-11 調整：混亂只對敵軍大將；命中副將偷取統率（CASTX）
   堅忍不拔:s=>{s.fx.open.st=hi(8,16)},                                  // 非大將：每受 4 次普攻統率 +16%（最多 3 次）
   七十二欺計:s=>{s.fx.open.n7=7;s.fx.open.aoe=hi(60,120)/100},         // 累計 7 次奇謀後對敵軍全體謀略傷害
   一領具足:s=>{s.fx.open.merc=hi(48,96)/100},                          // 第 3、4 回合全隊獲得傭兵（額外兵力，持續 3 回合）
@@ -329,7 +332,7 @@ const INNFIX={
   能鷹隱爪:s=>{delete s.dmg;delete s.heal;s.fx={rush:{t:'nouka',dmg:hi(71,142)/100,heal:hi(65,130)/100}}},   // 隨機 2-4 次，每次 50% 謀略傷害／50% 治療我軍單體（兩者機率各半，Joe 2026-11-25 確認）
   孤注一擲:s=>{delete s.dmg;delete s.heal;s.fx={rush:{t:'kochu',dmg:hi(80,160)/100,heal:hi(86,172)/100}}},   // 未連擊友軍各打 1 次（智武較高）；連擊中友軍治療（受統率影響）。「80%-160%」＝Lv1→滿級（Joe 2026-11-25 確認）
 };
-const PFIX=new Set(['三階菅笠','如水','疾風迅雷','肥前之熊','破竹之勢','比翼連理','月華鶴影','天神山殘照','鈴鳴','一念亂志','智者樂水','堅忍不拔','七十二欺計','一領具足']);
+const PFIX=new Set(['新生','天下御免','三階菅笠','如水','疾風迅雷','肥前之熊','破竹之勢','比翼連理','月華鶴影','天神山殘照','鈴鳴','一念亂志','智者樂水','堅忍不拔','七十二欺計','一領具足']);
 const SKALIAS={孫注一擲:'孤注一擲'};   // 舊存檔的錯名（PR #159 誤植，Joe 2026-12-19 更正）
 export function parseSkill(name,D,lv=null){
   curLv=lv;
@@ -682,6 +685,9 @@ export function battle(A,B,R=Math.random){
     謀先一著:({e,tg,sk})=>{for(const h of tg)if(h.side===e.side&&h.v!=null){const d=e.gens[h.i];(d.nt||(d.nt=[])).push({v:hiAt(sk,26,52),n:1,until:round+1,kind:'主動'})}},
     月盈中天:({e,sk})=>{for(const j of aliveIdx(e)){const d=e.gens[j];if(d.dots.some(x=>x.kd==='潰走'&&x.until>=round))(d.nw||(d.nw=[])).push({v:40,n:2,until:round+1,src:sk.name})}},
     先發制人:({e,tg,sk})=>{for(const h of tg)if(h.side===e.side&&h.v!=null)timed(e.gens[h.i],'takenAct',-hiAt(sk,15,30),2)},
+    天下御免:({t,i,g,e,tg,sk})=>{for(const h of tg)if(h.side===e.side&&h.v!=null){const j=h.i,d=e.gens[j];if(d.troops<=0)continue;   // 2026-11-11 調整
+      if(j===0){if(d.fx.混亂){const k=['武勇','智略','統率','速度'].reduce((a,x)=>d.b[x]>d.b[a]?x:a,'武勇'),v=30*qsf(g.b.武勇);d.b[k]-=v;g.b[k]+=v;h.status=`偷取 ${k} ${Math.round(v)}`}else if(!resist(e,j,'混亂')){setFx(e,j,'混亂',2,[T.indexOf(t),i]);h.status='混亂'}else h.status='抵抗了「混亂」'}   // 命中敵軍大將：混亂 2 回合；已混亂則偷取 30 點主屬性（受武勇）到戰鬥結束
+      else{const n=(d.tkS||[]).filter(x=>x>=round).length;if(n<2){const v=30*qsf(g.b.武勇);stUp(d,'統率',-v,2);stUp(g,'統率',v,2);(d.tkS||(d.tkS=[])).push(round+1);h.status=`偷取統率 ${Math.round(v)}`}}}},   // 命中副將：偷取 30 點統率（受武勇）2 回合，可疊 2 次
     剛之武者:({e,tg,sk})=>{for(const h of tg)if(h.side===e.side&&h.v!=null){const d=e.gens[h.i];(d.nw||(d.nw=[])).push({v:hiAt(sk,45,90),n:1,until:round+1,dt:'謀略',src:sk.name})}},
     疑兵盜城:({g,sk})=>{stUp(g,'智略',hiAt(sk,16.5,33)*qsf(g.b.智略),2)},
     離心背道:({e,tg,sk})=>{for(const h of tg)if(h.side===e.side&&h.v!=null)timed(e.gens[h.i],'weak',hiAt(sk,25,50),2)},
@@ -1121,7 +1127,9 @@ export function battle(A,B,R=Math.random){
     }});
     // 指揮／被動的每回合治療（休養、每回合治療我軍群體）
     for(const t of T)t.gens.forEach((g,i)=>{if(g.troops>0)for(const sk of g.skills)if(sk.regen&&!(sk.regen.from&&(round<sk.regen.from||round>sk.regen.to))){
+      if(sk.regen.cond==='e70'&&!g.bs.e70){const e2=T[1-T.indexOf(t)];if(e2.gens.reduce((a,m)=>a+Math.max(0,m.troops),0)<.7*e2.gens.reduce((a,m)=>a+m.max,0))g.bs.e70=1;else continue}   // 新生：前一回合結束時敵方總兵力首次低於 70% 後才開始恢復
       const al=aliveIdx(t).sort((a,b)=>t.gens[a].troops/t.gens[a].max-t.gens[b].troops/t.gens[b].max);
+      if(sk.regen.st==='shinsei'||sk.regen.cond){const top=T.every(x=>x.gens.every(m=>m===g||m.troops<=g.troops));const h=healTo(t,i,g,sk.regen.rate*reiyaku(g),sk.regen.st==='shinsei'&&!top?'統率':'智略');if(h)ev({type:'skill',side:t.side,i,skill:sk.name,kind:sk.kind,tg:[h]});continue}   // 新生：每回合行動時恢復（非休養，用當下屬性）；大將技：兵力不為全場最高時改受統率影響
       const hs=(sk.regen.self?[i]:sk.regen.pAll&&R()<sk.regen.pAll?al:al.slice(0,sk.regen.n)).map(j=>healTo(t,j,g,sk.regen.rate*reiyaku(g),sk.healNoStat?'none':'智略',{T:g.start,st:g.st.智略})).filter(Boolean);   // 休養型：開戰時的兵力／智略固定（實測）
       if(hs.length)ev({type:'skill',side:t.side,i,skill:sk.name,kind:sk.kind,tg:hs});
     }});
@@ -1363,7 +1371,7 @@ export function battle(A,B,R=Math.random){
       }
       if(tmpA){g.tm.splice(g.tm.indexOf(tmpA),1);if(g.ix){if(kn)g.ix.c=0;if(mae)g.ix.enh=false}}
       for(const sk of g.skills){const o=sk.fx?.open;if(o?.t==='akabe'&&g.troops>0&&R()<o.p+(g.cr===round?o.p:0)){   // 武田之赤備：行動後機率赤備突擊（本回合會心過則機率加倍）
-        const j=pickN(aliveIdx(e),1,R)[0];if(j!=null){const hh=hit(t,ti,i,e,j,o.rate,'兵刃','被動');if(hh&&e.gens[j].troops>0)timed(e.gens[j],'statDown',o.dec,2);evS(t,i,sk.name,sk.kind,[hh])}}}
+        const j=pickN(aliveIdx(e),1,R)[0];if(j!=null){const hh=hit(t,ti,i,e,j,o.rate,'兵刃','被動');if(hh&&e.gens[j].troops>0)timed(e.gens[j],'statDown',o.dec*qsf(g.b.武勇),2);evS(t,i,sk.name,sk.kind,[hh])}}}
       for(const sk of g.skills){const o=sk.fx?.open;if(o?.t==='bisha'&&g.troops>0&&R()<o.p){   // 毘沙門天：行動後機率治療我軍、削弱敵軍傷害
         const hs=pickN(aliveIdx(t),2+Math.floor(R()*2),R).map(j=>healTo(t,j,g,o.heal)).filter(Boolean);
         for(const d of pickN(aliveIdx(e),2+Math.floor(R()*2),R))timed(e.gens[d],'weak',o.weak,2);
