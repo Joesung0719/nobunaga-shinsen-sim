@@ -671,7 +671,7 @@ export function battle(A,B,R=Math.random){
     夢幻泡影:({t,tg,sk,g})=>{const v=hiAt(sk,7.5,15)*qsf(g.b.智略);for(const h of tg)if(h.side===t.side&&h.heal!=null)timed(t.gens[h.i],'dmg',v,2)},
     電光石火:({t,i,tg,sk})=>{const j=pickN(aliveIdx(t).filter(x=>x!==i),1,R)[0];if(j!=null){stUp(t.gens[j],'統率',hiAt(sk,24,48),2);tg.push({side:t.side,i:j,status:`統率 +${Math.round(hiAt(sk,24,48))}`})}},   // 援護自身未模擬
     // ── 第二批（2026-12-09）
-    綱紀肅清:({e,tg,sk,pre})=>{if(!sk.bossOn)return;for(const h of tg)if(h.side===e.side&&h.v!=null&&pre?.has(h.i)){timed(e.gens[h.i],'weak',100,2);tg.push({side:e.side,i:h.i,status:'疲弊'})}},
+    綱紀肅清:({t,ti,i,e,tg,sk,pre})=>{if(!sk.bossOn)return;for(const h of tg)if(h.side===e.side&&h.v!=null&&pre?.has(h.i)){timed(e.gens[h.i],'weak',100,2);tg.push({side:e.side,i:h.i,status:'疲弊'});onControl(t,ti,i,e,h.i)}},
     先陣鼓舞:({t,i,tg,sk})=>{const j=pickN(aliveIdx(t).filter(x=>x!==i),1,R)[0];if(j!=null){timed(t.gens[j],'rateInn',hiAt(sk,8,16),2);tg.push({side:t.side,i:j,status:`自帶戰法發動率 +${Math.round(hiAt(sk,8,16))}%`})}},
     彈嵐雨霰:({t,ti,i,g,e,tg,sk,o})=>{const h0=tg.find(h=>h.side===e.side&&h.v!=null);if(!h0)return;const n=1+(R()<(sk.hits3||.5)?1:0);for(let q=0;q<n;q++){if(e.gens[h0.i].troops<=0)break;const h=hit(t,ti,i,e,h0.i,sk.dmg+skUp(g,sk),'兵刃',sk.kind,!!o?.prepared);if(h)tg.push(h)}},   // 2-3 次傷害（第 1 次在一般流程）
     一舟軒:({t,g,tg,sk})=>{const p=hiAt(sk,26,52)/100*qsf(g.b.智略);for(const h of tg.filter(h=>h.side===t.side&&h.heal!=null))if(R()<p){t.gens[h.i].sh+=1;tg.push({side:t.side,i:h.i,status:'鐵壁'})}},
@@ -724,7 +724,7 @@ export function battle(A,B,R=Math.random){
     驍勇善戰:({g,sk})=>{timed(g,'crit',hiAt(sk,20,40),2)},   // 簡化：傷害在同一次發動先打；會心作用於之後 2 回合
     燕飛:({e,g,tg,sk})=>{for(const h of tg)if(h.side===e.side)stUp(e.gens[h.i],'統率',-hiAt(sk,30,60)*qsf(g.b.武勇),2)},
     梟雄之計:({t,ti,i,g,e,tg,sk})=>{const v=hiAt(sk,48,96)/100*qsf(g.b.智略);for(const j of new Set(tg.filter(h=>h.side===e.side).map(h=>h.i))){const d=e.gens[j];if(d.troops<=0)continue;
-        if(R()<.55){if(d.dots.some(x=>x.kd==='中毒'&&x.until>=round)){timed(d,'weak',100,2);tg.push({side:e.side,i:j,status:'疲弊'})}else{addDot(t,ti,i,d,sk.name+'（中毒）',v,'謀略',2,'中毒');tg.push({side:e.side,i:j,status:'中毒'})}}
+        if(R()<.55){if(d.dots.some(x=>x.kd==='中毒'&&x.until>=round)){timed(d,'weak',100,2);tg.push({side:e.side,i:j,status:'疲弊'});onControl(t,ti,i,e,j)}else{addDot(t,ti,i,d,sk.name+'（中毒）',v,'謀略',2,'中毒');tg.push({side:e.side,i:j,status:'中毒'})}}
         if(R()<.55&&d.troops>0){addDot(t,ti,i,d,sk.name+'（火傷）',v,'謀略',2,'火傷');tg.push({side:e.side,i:j,status:'火傷'})}}
       if(round>=5&&!g.bs.kyoyu&&R()<.5){g.bs.kyoyu=1;stUp(g,'智略',g.st.智略*.25,99);if(!sk.bossOn){g.fx.混亂=99;tg.push({side:t.side,i,status:'智略 +25%、混亂（到戰鬥結束）'})}else tg.push({side:t.side,i,status:'智略 +25%'})}},   // 大將技：不會混亂自己
     方今之時:({e,sk})=>{const K5=['火傷','水攻','中毒','消沉','潰走'];let pool=[...K5];for(const m of e.gens)for(const x of m.dots)if(x.name===sk.name&&x.from===round){if(!pool.length)pool=[...K5];const k=pool.splice(Math.floor(R()*pool.length),1)[0];x.kd=k;x.dtype=k==='潰走'?'兵刃':'謀略'}},   // 隨機、優先不同的持續狀態
@@ -1018,7 +1018,7 @@ export function battle(A,B,R=Math.random){
     banjaku:({g,o})=>{if(round>1)g.tm.push({k:'taken',v:o.inc,until:99,src:g})},   // 磐石眈眈：每回合再疊減傷
     isen:({g,o})=>{if(round===5){g.lfv=(g.lfv||0)+o.v;if(g.troops<g.max/2)g.tm.push({k:'crit',v:o.v,until:99})}},
     shinmyo:({g,o})=>{const v=o.v*Math.max(0,1-.25*(round-1));if(v>0){g.tm.push({k:'takenBlade',v,until:round});g.tm.push({k:'takenStrat',v,until:round})}if(round>=5&&R()<o.p)g.cb=round},   // 神妙劍：減傷每回合遞減 25%；第 5 回合起機率連擊
-    senyi:({t,ti,e,g,i,o})=>{if(round!==1&&round!==3)return;const tg=[];for(const j of pickN(aliveIdx(e),2,R)){timed(e.gens[j],'weak',o.v,2);tg.push({side:e.side,i:j,status:'疲弊'})}evS(t,i,'戰意消沉','指揮',tg)},
+    senyi:({t,ti,e,g,i,o})=>{if(round!==1&&round!==3)return;const tg=[];for(const j of pickN(aliveIdx(e),2,R)){timed(e.gens[j],'weak',o.v,2);tg.push({side:e.side,i:j,status:'疲弊'})}evS(t,i,'戰意消沉','指揮',tg);for(const h of tg)onControl(t,ti,i,e,h.i)},   // 疲弊屬控制狀態（官方狀態說明）→ 觸發挫其銳氣等施控反應
     shichu:({t,ti,e,g,i,o})=>{if(round!==5)return;const tg=[];for(const j of aliveIdx(e)){const h=hit(t,ti,i,e,j,o.dmg+o.per*(g.shc?.n||0),'兵刃','被動');if(h)tg.push(h)}evS(t,i,'死中求活','被動',tg)},
     kenshin2:({t,ti,e,g,i,o})=>{if(R()>=o.p)return;const fem=FEMALE.has(g.n),al=aliveIdx(t).filter(j=>j!==i&&FEMALE.has(t.gens[j].n)!==fem),j=pickN(al,1,R)[0];if(j==null)return;const k=pickN(aliveIdx(e),1,R)[0];if(k==null)return;timed(g,'expose',o.exp,1);const h=hit(t,ti,j,e,k,o.dmg,'兵刃','指揮');evS(t,i,'獻身','指揮',[h])},   // 獻身：異性友軍追加一擊（近似為當回合立即打）
     gouki:({t,ti,e,g,i,o})=>{const tg=[];for(const j of ixs(g).gk||[]){const m=t.gens[j];if(m.troops<=0||m.lh?.round!==round-1||R()>=o.p)continue;const a=m.lh.s;if(e.gens[a]?.troops>0){const h=hit(t,ti,i,e,a,o.dmg,'兵刃','指揮');if(h)tg.push(h)}const hh=healTo(t,j,g,o.heal);if(hh)tg.push(hh)}if(tg.length)evS(t,i,'剛毅木訥','指揮',tg)},   // 剛毅木訥：友軍上回合首次受傷 → 反擊並治療（近似為下回合開始時結算）
@@ -1041,7 +1041,7 @@ export function battle(A,B,R=Math.random){
     jushu:({t,g,o})=>{const b=t.gens[0];if(round===1)b.tm.push({k:'taken',v:o.v,until:2,src:g});if(round===3)addLF(b,'尼御台',o.lf,4,g)},
     zuikei:({t,e,g,o})=>{if(round!==4)return;timed(g,'weak',o.w,3);const j=pickN(aliveIdx(e),1,R)[0];if(j!=null)timed(e.gens[j],'weak',o.w,3)},
     kozan:({t,ti,e,g,i,o})=>{const hb=g.hitBy&&g.hitBy.round===round-1&&e.gens[g.hitBy.i]?.troops>0?g.hitBy.i:null,tg=[];
-      const put=j=>{const d=e.gens[j];if(d.troops<=0)return;if(d.dots.some(x=>x.name==='消沉')){timed(d,'weak',o.fat,1);tg.push({side:e.side,i:j,status:'疲弊'})}else{addDot(t,ti,i,d,'消沉',o.dot,'謀略',3);tg.push({side:e.side,i:j,status:'消沉'})}};
+      const put=j=>{const d=e.gens[j];if(d.troops<=0)return;if(d.dots.some(x=>x.name==='消沉')){timed(d,'weak',o.fat,1);tg.push({side:e.side,i:j,status:'疲弊'});onControl(t,ti,i,e,j)}else{addDot(t,ti,i,d,'消沉',o.dot,'謀略',3);tg.push({side:e.side,i:j,status:'消沉'})}};
       if(hb!=null){if(R()<o.p1)put(hb)}else if(R()<o.p2){for(const j of pickN(aliveIdx(e),2,R))put(j)}
       if(tg.length)evS(t,i,'上州黃斑','指揮',tg)},
     yoshioka:({t,ti,e,g,i,o})=>{const tg=[];
@@ -1295,7 +1295,7 @@ export function battle(A,B,R=Math.random){
           if(t.ak){const a=t.ak;   // 兵種技：普攻造成傷害後（母衣武者 易傷疊加、伊賀忍者 密報、越後先手組 上杉謙信統領）
             if(a.t==='horo'&&dj.tm.filter(x=>x.horo&&x.until>=round).length<a.max)dj.tm.push({k:'expose',v:a.lord?a.lordV:a.v,until:99,horo:1,why:`兵種技【${a.name}】`});
             if(a.t==='iga'){const ms=t.akS.mitsu;if(ms[j]==null)ms[j]=a.n;if(ms[j]>0&&dj.troops>0&&R()<a.p/100){ms[j]--;const h5=hit(t,ti,i,e,j,a.dmg/100,'兵刃','兵種');if(h5)aux(`${a.name}（密報）`,t.side,i,h5,'兵種');
-              if(ms[j]===0&&dj.troops>0){timed(dj,'weak',100,1);aux(a.name,t.side,i,{side:e.side,i:j,status:'疲弊'},'兵種')}}}
+              if(ms[j]===0&&dj.troops>0){timed(dj,'weak',100,1);aux(a.name,t.side,i,{side:e.side,i:j,status:'疲弊'},'兵種');onControl(t,ti,i,e,j)}}}
             if(a.t==='echigo'&&a.lord&&dj.troops<=0&&g.b.武勇>=Math.max(...aliveIdx(t).map(x=>t.gens[x].b.武勇))){const hh=healTo(t,lowest(t),g,a.heal/100,a.st);if(hh)aux(`${a.name}（統領：擊敗目標）`,t.side,i,hh,'兵種')}}
           {let p;
           if((p=GP(g,'妖氣',.4,.8))!=null&&R()<p){const hh=healTo(t,i,g,.05+.1*g.gc.妖氣);if(hh)ev({type:'skill',side:t.side,i,skill:'妖氣',kind:'裝備',tg:[hh]})}   // 妖氣：普攻後機率恢復兵力
@@ -1303,7 +1303,7 @@ export function battle(A,B,R=Math.random){
           if((p=GP(dj,'反影',.03,.12))!=null&&g.troops>1){const x=Math.min(g.troops-1,Math.round(h.v*p));if(x>0){g.troops-=x;aux('反影（反彈）',e.side,j,{side:t.side,i,v:x,left:g.troops,dtype:'兵刃'})}}   // 反影：反彈傷害
           if(dj.bs.yumo?.until>=round&&dj.troops>0&&g.troops>0){const hh=hit(e,1-ti,j,t,i,dj.bs.yumo.a,'兵刃','反');if(hh)aux('勇猛（反擊）',e.side,j,hh)}   // 勇猛：受普攻時反擊
           if((p=GP(g,'烈弓',2,8))!=null&&R()<.25)g.tm.push({k:'crit',v:p,until:round+1},{k:'critDmg',v:p,until:round+1});   // 烈弓（甲斐竹弓，成田甲斐）：普攻後 25% 會心＋會心傷害 2~8%，2 回合
-          if((p=GP(g,'太平',1,10))!=null&&dj.troops>0&&R()*100<p&&!kouyou(dj)){timed(dj,'weak',100,1);aux('太平',t.side,i,{side:e.side,i:j,status:'疲弊'})}   // 太平（日光助真，德川家康）
+          if((p=GP(g,'太平',1,10))!=null&&dj.troops>0&&R()*100<p&&!kouyou(dj)){timed(dj,'weak',100,1);aux('太平',t.side,i,{side:e.side,i:j,status:'疲弊'});onControl(t,ti,i,e,j)}   // 太平（日光助真，德川家康）
           if((p=GP(g,'鬼斬',5,15))!=null&&dj.troops>0&&R()*100<p){const x=strip(e,j,1+Math.round(g.gc.鬼斬));if(x.length)aux('鬼斬',t.side,i,x[0])}   // 鬼斬（童子切安綱）：驅散目標 1~2 個增益
           if((p=GP(g,'靈刀',5,15))!=null&&R()*100<p){let n=1+Math.round(g.gc.靈刀);const out=[];   // 靈刀（大典太光世）：淨化自身 1~2 個減益
             for(const k of[...CTRLK])if(n>0&&g.fx[k]>0){delete g.fx[k];n--;out.push(k);cleaned(t,i,k)}
