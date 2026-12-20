@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>塔羅占卜｜真戰登用模擬器</title>
+<meta name="claude:search" content="七十八張偉特塔羅牌線上抽牌占卜，可選單張指引、過去現在未來三張牌、二選一與凱爾特十字牌陣，寫下問題後洗牌、親手抽牌、翻牌，正逆位都有牌義，請塔羅師父依牌陣位置解說並可追問，紀錄存在自己的帳號。畫面是月夜水墨星空風格。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* ====== 占卜頁共用：漆黑為底、金箔為光、宣紙為解說、朱砂為重點（配色已對齊真戰站） ====== */
+:root{color-scheme:dark;--bg:#121010;--bg2:#1d1917;--line:rgba(227,183,90,.28);--soft:rgba(163,152,130,.28);--ink:#efe3c8;--muted:#a39882;--gold:#e3b75a;--gold2:#f6e7bd;--red:#c8442c;--red2:#e0604e;--paper:#f1e8d5;--pink:#281c13;--pmut:#6b5741;
+--fd:"Noto Serif TC","Songti TC","PMingLiU",serif;--fb:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg);scroll-padding-top:24px}
+body{margin:0;background:radial-gradient(ellipse 120% 70% at 50% 0%,#1c1713,#121010 55%,#0b0908);color:var(--ink);font:18px/1.85 var(--fb);overflow-x:clip;min-height:100dvh}
+button,textarea,input,select{font:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 紀錄鈕（.gh） */
+.top{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:55;display:flex;gap:8px}
+.gh{color:var(--ink);background:rgba(18,14,12,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-size:15px;min-height:40px;cursor:pointer}
+.gh:hover,.gh[aria-pressed=true]{color:var(--gold2);border-color:var(--gold)}
+@media(max-width:560px){
+  .top{right:max(8px,env(safe-area-inset-right));gap:6px}
+  .gh{padding:5px 11px;font-size:13px;min-height:36px}
+}
+
+/* ---------- 【美術位】頁首主視覺 .art-hero ----------
+   Muse：在 ART.hero 填入圖片或影片路徑即可替換；留空時顯示下方 CSS 畫的夜空。 */
+.art-hero{position:relative;overflow:hidden;border-radius:14px;border:1px solid rgba(217,184,108,.35);margin:58px auto 4px;max-width:860px;height:clamp(240px,44vh,410px);background:
+  radial-gradient(circle at 78% 26%,rgba(250,236,198,.95) 0 34px,rgba(227,183,90,.25) 35px,transparent 120px),
+  radial-gradient(ellipse 120% 80% at 50% 110%,#2a2118,transparent 60%),
+  linear-gradient(#0b0908,#1d1917 70%,#121010)}
+.art-hero img,.art-hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.88) contrast(1.05);animation:scrollOpen 2.6s cubic-bezier(.22,.61,.36,1) both}
+.art-hero .stars{position:absolute;inset:0;pointer-events:none}
+.art-hero .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#f6e7bd;animation:tw 3.6s ease-in-out infinite}
+@keyframes tw{50%{opacity:.25}}
+@keyframes scrollOpen{from{clip-path:inset(0 50% 0 50%);filter:blur(6px) brightness(.95)}to{clip-path:inset(0 0 0 0);filter:brightness(.88) contrast(1.05)}}
+.art-hero .ink-cap{position:absolute;right:16px;bottom:16px;writing-mode:vertical-rl;font-weight:700;font-size:15px;letter-spacing:.3em;color:#2b1d14;background:rgba(241,232,213,.78);padding:10px 5px;border-radius:3px;z-index:2}
+.art-hero.has-art .stars,.art-hero.has-art .hero-fallback{display:none}
+
+.ttl{position:relative;z-index:2;text-align:center;margin-top:14px;padding:0 16px}
+h1{font:700 clamp(38px,8vw,54px)/1.08 var(--fd);letter-spacing:.34em;padding-left:.34em;margin:0;color:var(--gold2);text-shadow:0 2px 22px rgba(227,183,90,.3),0 4px 14px #000}
+.sub{font:19px/1.6 var(--fd);color:var(--muted);letter-spacing:.24em;padding-left:.24em;margin:6px 0 0}
+.sky-now{font:14px/1.5 var(--fb);color:rgba(227,183,90,.82);letter-spacing:.14em;margin:6px 0 0}
+
+/* 舞台、面板、按鈕 */
+main{max-width:760px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-right)) 52px max(16px,env(safe-area-inset-left))}
+.stg{display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center}
+.fade{animation:fade .6s ease}@keyframes fade{from{opacity:0;transform:translateY(8px)}}
+.lead{margin:0;max-width:30em}
+.panel{width:100%;background:linear-gradient(180deg,rgba(29,25,23,.88),rgba(18,16,16,.92));border:1px solid var(--line);border-radius:14px;padding:clamp(20px,4.5vw,32px) clamp(16px,4.5vw,30px);display:flex;flex-direction:column;align-items:center;gap:18px}
+.panel h2{font:700 30px var(--fd);color:var(--gold2);letter-spacing:.2em;margin:0}
+.choose{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%}
+@media(max-width:620px){.choose{grid-template-columns:1fr}}
+.opt{background:linear-gradient(180deg,rgba(29,25,23,.9),rgba(18,16,16,.94));border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:4px}
+.opt:hover,.opt[aria-pressed=true]{border-color:var(--gold);background:rgba(42,34,24,.95)}
+.opt[aria-pressed=true]{box-shadow:0 0 0 1px var(--gold) inset}
+.opt b{font:700 22px/1.25 var(--fd);color:var(--gold2);letter-spacing:.1em}
+.opt span{font-size:15px;color:var(--muted);line-height:1.6}
+.ask{width:100%;max-width:32em;display:flex;flex-direction:column;gap:6px;text-align:left}
+.lbl{font-size:15px;color:var(--muted);letter-spacing:.1em}
+.ask textarea,.ask input,.ask select{background:rgba(18,16,16,.7);color:var(--ink);border:1px solid var(--soft);border-radius:10px;padding:10px 13px;font-size:17px}
+.ask textarea{min-height:3.4em;resize:vertical}
+.bm{font:700 23px var(--fd);letter-spacing:.14em;color:#1d1409;background:linear-gradient(#f5e1a8,#d8b160 55%,#bf9241);border:1px solid #faecc8;border-radius:12px;padding:12px 32px;min-height:56px;cursor:pointer;box-shadow:0 8px 26px rgba(217,184,108,.25)}
+.bm:disabled{opacity:.4;cursor:default;box-shadow:none}
+.bs{color:var(--gold);background:rgba(29,25,23,.6);border:1px solid rgba(227,183,90,.5);border-radius:10px;padding:9px 22px;min-height:46px;cursor:pointer;font-size:17px}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.note{color:var(--muted);font-size:14px;margin:0;max-width:32em}
+.mic{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;color:var(--gold2);background:rgba(29,25,23,.65);border:1px solid rgba(227,183,90,.45);border-radius:999px;padding:4px 14px;min-height:40px;font-size:15px;cursor:pointer}
+.mic.on{color:#fff;background:#8a2a1e;border-color:var(--red2)}
+.mic svg{width:16px;height:16px}
+.micst{font-size:14px;color:var(--muted);min-height:1.4em}
+
+/* 宣紙解說 */
+.sheet{width:100%;text-align:left;color:var(--pink);background:radial-gradient(ellipse at 18% 10%,rgba(255,252,242,.6),transparent 55%),var(--paper);border-radius:4px;padding:30px clamp(16px,5vw,34px) 26px;position:relative;box-shadow:0 0 0 6px #23160d,0 0 0 7px #8a6a35,0 20px 46px rgba(0,0,0,.6)}
+.sheet .seal{position:absolute;top:16px;right:16px;width:50px;height:50px;border:2px solid var(--red);color:var(--red);font:700 16px/1.05 var(--fd);display:grid;place-items:center;text-align:center;border-radius:4px;transform:rotate(-5deg);opacity:.85}
+.meta{font-size:15px;color:var(--pmut);margin:0;padding-right:62px}
+.q{background:rgba(218,200,164,.55);border-left:3px solid #9d7a42;border-radius:0 6px 6px 0;padding:10px 14px;margin:12px 0 0;font-size:17px}
+.q b{display:block;font-size:13px;letter-spacing:.2em;color:var(--pmut)}
+.sheet h2{font:700 22px var(--fd);color:var(--red);letter-spacing:.14em;margin:16px 0 8px}
+.turns{display:flex;flex-direction:column;gap:12px}
+.turn{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:18px;line-height:1.9}
+.turn.m{background:#fbf5e7;border:1px solid #d5be93;border-radius:8px;padding:13px 16px}
+.turn.m::before{content:var(--master,"師父");display:block;font:15px var(--fd);letter-spacing:.22em;color:var(--red);margin-bottom:4px}
+.turn.u{align-self:flex-end;max-width:88%;background:#e4d5b4;border-radius:8px;padding:8px 13px;font-size:17px}
+.think{color:var(--pmut)}
+.fu{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.fu textarea,.after textarea{flex:1;width:100%;background:#fffaf0;color:var(--pink);border:1px solid #c9ab78;border-radius:6px;padding:8px 10px;font-size:17px;min-height:2.8em}
+.bp{color:var(--red);background:transparent;border:1px solid var(--red);border-radius:8px;padding:6px 16px;min-height:44px;cursor:pointer;font-size:16px}
+.bp.soft{color:#5c4730;border-color:#b89c6e}
+.after{display:flex;flex-direction:column;gap:8px;border-top:1px dashed #bfa478;margin-top:18px;padding-top:16px}
+.ok{font-size:15px;color:#2f5c4e}
+.merr{font-size:16px;color:#8a2a1e;margin:6px 0 0}
+.mnote{font-size:15px;color:var(--pmut);margin:6px 0 0}
+.cf{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:15px;color:var(--pmut)}
+.rd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
+.rd .bp svg{width:16px;height:16px;vertical-align:-2px;margin-right:4px}
+.sheet .mic{color:var(--red);background:transparent;border-color:var(--red)}
+.sheet .mic.on{color:#fff;background:var(--red)}
+.sheet .micst{color:var(--pmut)}
+
+/* 紀錄列表 */
+.hl{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:10px}
+.hl button{width:100%;text-align:left;color:var(--ink);background:rgba(29,25,23,.85);border:1px solid var(--soft);border-radius:12px;padding:12px 16px;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:center;min-height:64px}
+.hl button:hover{border-color:var(--gold)}
+.hk{grid-row:span 2;font:700 20px var(--fd);color:var(--gold);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.hq{font-size:17px;overflow-wrap:anywhere}
+.hm{font-size:14px;color:var(--muted)}
+.foot{max-width:36em;margin:18px auto 0;color:var(--muted);font-size:14px;text-align:center;line-height:1.75;padding:0 18px 44px}
+
+
+/* ====== 塔羅頁專屬 ====== */
+/* 【美術位】塔羅牌 .tcard
+   - 牌背 .tc-back：ART.back 有圖就用圖，否則用下方 CSS 花紋
+   - 牌面 .tc-face：ART.cardPath / ART.cards 有圖就用圖，否則用古金框＋牌名的暫代樣式
+   牌的比例固定 7:12（建議出圖 700×1200） */
+.tcard{position:relative;width:var(--cw,96px);aspect-ratio:7/12;perspective:900px;flex:none}
+.tc-inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,.7,.3,1)}
+.tcard.flipped .tc-inner{transform:rotateY(180deg)}
+.tc-back,.tc-face{position:absolute;inset:0;border-radius:calc(var(--cw,96px)*.07);backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.tc-back{border:1px solid #b8955a;background:
+  radial-gradient(circle at 50% 50%,rgba(246,231,189,.9) 0 6%,transparent 7%),
+  radial-gradient(circle at 50% 50%,transparent 0 17%,rgba(227,183,90,.65) 18% 19%,transparent 20%),
+  repeating-conic-gradient(from 0deg at 50% 50%,rgba(227,183,90,.16) 0 10deg,transparent 10deg 20deg),
+  radial-gradient(ellipse at 50% 40%,#2a2118,#121010 75%);box-shadow:inset 0 0 0 calc(var(--cw,96px)*.05) #121010,inset 0 0 0 calc(var(--cw,96px)*.06) rgba(223,192,122,.6),0 6px 18px rgba(0,0,0,.5)}
+.tc-back img,.tc-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tc-face{transform:rotateY(180deg);background:linear-gradient(#f6eedb,#e8dcc0);border:1px solid #8a6a35;color:#3a2814;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8% 6%;text-align:center}
+.tcard.rev .tc-face{transform:rotateY(180deg) rotate(180deg)}
+.tc-face::before{content:"";position:absolute;inset:5%;border:1px solid rgba(138,106,53,.6);border-radius:4px;pointer-events:none}
+.tc-num{font:700 calc(var(--cw,96px)*.13)/1 var(--fd);color:#8a5a22;letter-spacing:.05em}
+.tc-sym{font:700 calc(var(--cw,96px)*.36)/1 var(--fd);color:var(--red)}
+.tc-name{font:700 calc(var(--cw,96px)*.15)/1.15 var(--fd);letter-spacing:.06em}
+.tc-face.has-art::before,.tc-face.has-art>span{display:none}
+
+/* 洗牌 */
+.deck{position:relative;width:110px;height:189px;margin:8px auto}
+.deck .tcard{position:absolute;inset:0;--cw:110px}
+.deck.shuf .tcard:nth-child(odd){animation:shufL .55s ease-in-out 3}
+.deck.shuf .tcard:nth-child(even){animation:shufR .55s ease-in-out 3}
+@keyframes shufL{50%{transform:translateX(-62px) rotate(-8deg)}}
+@keyframes shufR{50%{transform:translateX(62px) rotate(8deg)}}
+
+/* 扇形牌堆 */
+.fan{position:relative;width:100%;height:clamp(170px,32vw,230px);margin-top:6px}
+.fan .tcard{position:absolute;bottom:0;left:var(--x);transform-origin:50% 160%;transform:rotate(var(--r));cursor:pointer;transition:transform .25s,opacity .35s}
+.fan .tcard:hover,.fan .tcard:focus-visible{transform:rotate(var(--r)) translateY(-16px)}
+.fan .tcard.taken{opacity:0;pointer-events:none;transform:rotate(var(--r)) translateY(-60px)}
+.picked{font:17px var(--fd);color:var(--gold2);letter-spacing:.12em;margin:0}
+
+/* 牌陣 */
+.spread{display:flex;flex-wrap:wrap;justify-content:center;gap:16px 14px;width:100%}
+.slotc{display:flex;flex-direction:column;align-items:center;gap:6px;width:calc(var(--cw,96px) + 16px)}
+.slotc .tcard{cursor:pointer}
+.slotc .pos{min-height:2.6em;font:15px/1.3 var(--fd);color:var(--gold);letter-spacing:.08em}
+.slotc .cn{font-size:13.5px;color:var(--muted);line-height:1.35;min-height:2.7em}
+.spread.celtic{--cw:84px}
+@media(max-width:520px){.spread{--cw:80px}.spread.celtic{--cw:66px}}
+.chk{display:flex;gap:8px;align-items:center;font-size:15.5px;color:var(--muted);cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--gold)}
+.ab{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+
+/* 宣紙上的牌列 */
+.cards-row{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 4px}
+.cards-row .it{display:flex;gap:10px;align-items:center;flex:1 1 220px;background:rgba(218,200,164,.35);border-radius:6px;padding:8px}
+.cards-row .tcard{--cw:52px}
+.cards-row .tcard .tc-inner{transition:none}
+.cards-row b{display:block;font:700 16px var(--fd);color:var(--pink)}
+.cards-row small{display:block;font-size:13.5px;color:var(--pmut);line-height:1.5}
+.cards-row .p{font-size:12.5px;color:var(--red);letter-spacing:.1em}
+
+/* ====== 真戰站共用外框：漆黑＋金箔（與 index/generals/land/slg 一致） ====== */
+:root{--display:"Noto Serif TC","Songti TC","PMingLiU",serif;--body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
+header.top{position:static;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header.top h1{font-family:var(--display);font-weight:900;font-size:1.6rem;margin:0;letter-spacing:.08em;color:var(--gold);padding-left:0}
+header.top p{margin:4px 0 0;color:var(--muted);font-size:.85rem;letter-spacing:.14em}
+nav.site{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+nav.site a{color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 14px;font-size:.85rem;white-space:nowrap}
+nav.site a[aria-current]{color:#121010;background:var(--gold);border-color:var(--gold)}
+.page-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.page-tools .gh,.page-tools a.gh{text-decoration:none;display:inline-flex;align-items:center}
+.art-hero{margin:0 auto;width:100%}
+.ttl{margin-top:0}
+main{padding-top:6px}
+.foot{padding-bottom:96px}
+
+/* enhance.css 的 .tcard 是戰棋戰術卡，與塔羅牌同名，覆寫回牌面樣式 */
+.wrap .tcard{padding:0;border:0;background:none;box-shadow:none;display:block}
+.slotc .tcard:hover,.deck .tcard:hover,.cards-row .tcard:hover{transform:none}
+@media(max-width:560px){header.top>nav.site{width:100%;order:-1;margin-left:0}nav.site a{flex:1;text-align:center;padding:6px 6px}}
+</style>
+<link rel="stylesheet" href="enhance.css?v=5">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>塔羅占卜</h1>
+      <p>心有所問・牌有所應</p>
+    </div>
+    <nav class="site" aria-label="頁面"><a href="./">登用模擬</a><a href="generals.html">武將資料庫</a><a href="land.html">組隊分析</a><a href="slg.html?m=camp">Q版戰棋</a></nav>
+  </header>
+
+<!-- 【美術位】頁首主視覺：在下方 ART.hero 填入圖片或影片路徑 -->
+<header class="art-hero" data-art="hero">
+  <div class="stars"></div>
+  <span class="ink-cap">塔羅占卜</span>
+</header>
+
+<div class="page-tools"><button class="gh" id="histBtn" type="button">塔羅紀錄</button><a class="gh" href="zodiac.html">星座運勢 →</a></div>
+<main id="stage" aria-live="polite"></main>
+<p class="foot">塔羅是幫自己看清心意與處境的鏡子，不是定數。健康、財務與法律上的重大決定，仍請諮詢專業人士。</p>
+
+<script>
+{
+/* =====================================================================
+   【美術替換區】Muse 只要改這裡：
+   - hero     ：頁首主視覺（圖片或 .mp4），建議 1720×820
+   - music    ：背景雅樂 mp3（本站改由全站配樂播放器負責，預設曲：出陣吟唱 opening.mp3，見 enhance.js DEFAULT）
+   - back     ：牌背圖，建議 700×1200
+   - cardPath ：78 張牌面的路徑樣式，{id} 會換成牌的代號，例如 "media/tarot/{id}.webp"
+                代號：大阿爾克那 m00–m21；小阿爾克那 wands-01…14、cups-01…14、
+                swords-01…14、pentacles-01…14（11 侍者、12 騎士、13 皇后、14 國王）
+   - cards    ：個別牌想另外指定圖片時用，例如 { m00:"media/fool.png" }
+   留空字串 "" 就用程式內建的暫代樣式。
+   ===================================================================== */
+const ART={
+  hero:"assets/bg/rain.webp",
+  music:"",
+  back:"",
+  cardPath:"",
+  cards:{}
+};
+const NS="taluo";
+const KIND={one:"單張",three:"三張",choice:"二選一",celtic:"十字"};
+const HIST_TITLE="塔羅紀錄";
+
+/* ====== 全館共用程式：紀錄、Claude 師父、朗讀、語音輸入、雅樂、美術位 ====== */
+const $=id=>document.getElementById(id);
+const stage=$("stage");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=ts=>{const d=new Date(ts),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+let first=true,onStore=null;
+function show(html){onStore=null;if(TTS&&TTS.active())TTS.stop().catch(()=>{});if(DICT&&DICT.active())DICT.stop().catch(()=>{});dictTarget=null;stage.innerHTML=`<div class="stg fade">${html}</div>`;if(first){first=false;return}stage.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})}
+
+/* ---------- 美術位套用：ART 物件由各頁最上方定義 ---------- */
+(function applyArt(){
+  const h=document.querySelector(".art-hero");
+  if(h){
+    const st=h.querySelector(".stars");
+    if(st){let s="";for(let i=0;i<46;i++){s+=`<i style="left:${(Math.random()*100).toFixed(1)}%;top:${(Math.random()*70).toFixed(1)}%;animation-delay:${(Math.random()*3.6).toFixed(2)}s;opacity:${(.35+Math.random()*.65).toFixed(2)}"></i>`}st.innerHTML=s}
+    if(ART.hero){
+      const v=/\.(mp4|webm|mov)$/i.test(ART.hero);
+      const el=document.createElement(v?"video":"img");
+      if(v){el.autoplay=el.muted=el.loop=el.playsInline=true;el.preload="metadata"}else{el.alt=""}
+      el.src=ART.hero;h.prepend(el);h.classList.add("has-art");
+    }
+  }
+})();
+
+
+/* ---------- 紀錄（帳號雲端，不行就存本機） ---------- */
+const LS=NS+"-history-v1";
+const store={col:null,items:[],ready:true,mode:"local"};
+const lsR=()=>{try{return JSON.parse(localStorage.getItem(LS)||"[]")}catch(e){return[]}};
+const lsW=a=>{try{localStorage.setItem(LS,JSON.stringify(a));return true}catch(e){return false}};
+store.items=lsR();
+(async()=>{try{
+  if(!window.claude||!claude.use)return;
+  const [db,user]=await Promise.all([claude.use("db"),claude.use("user")]);
+  if(!db||!user)return;const uid=await user.id();if(!uid)return;
+  store.col=db.collection("data/users/"+uid+"/lists/"+NS);store.ready=false;
+  store.col.orderBy("ts","desc").limit(300).onSnapshot(s=>{store.mode="cloud";store.ready=true;store.items=s.docs.map(d=>Object.assign({id:d.id},d.data()));onStore&&onStore()},
+    ()=>{store.col=null;store.mode="local";store.items=lsR();store.ready=true;onStore&&onStore()});
+}catch(e){}})();
+async function save(r){
+  if(store.col){try{await store.col.doc(r.id).set(r);return true}catch(e){}}
+  const a=lsR().filter(x=>x.id!==r.id);a.unshift(r);a.sort((x,y)=>y.ts-x.ts);const ok=lsW(a.slice(0,300));
+  if(store.mode==="local"){store.items=lsR();onStore&&onStore()}return ok;
+}
+async function del(id){
+  if(store.col){try{await store.col.doc(id).delete();return}catch(e){}}
+  lsW(lsR().filter(x=>x.id!==id));if(store.mode==="local"){store.items=lsR();onStore&&onStore()}
+}
+const newId=()=>{const a=new Uint32Array(2);crypto.getRandomValues(a);return Date.now().toString(36)+"-"+a[0].toString(36)+a[1].toString(36)};
+
+/* ---------- Claude 師父 ---------- */
+let sP=null,off=false;
+const getS=()=>sP||(sP=(window.claude&&claude.use)?claude.use("sample").catch(()=>null):Promise.resolve(null));
+const COMMON=`表達方式：用台灣慣用的繁體中文，像一位溫和、有見識的老師傅當面說話，親切穩重、不說教，稱呼對方「你」。純文字，不要用 Markdown 符號、標題或條列符號；分四到六段，段與段之間空一行，全文約四百到六百字。最後以一句祝福收尾。之後的追問簡短回答，約一百到二百字。
+共同原則：
+- 占卜講的是傾向與提醒，不是定數；不要恐嚇，也不要保證結果。偏負面的訊息，都講成可以留意、可以調整的地方。
+- 絕不預言壽命、死亡、重病、意外災禍；若對方問健康，請他找醫師。
+- 涉及投資理財、法律的事，只談心態與方向，提醒他請教專業人士，不給具體買賣建議。
+- 若他寫下的所問透露強烈的絕望、輕生或傷害自己的念頭，先放下占卜，溫柔關心他，鼓勵他找信任的人陪伴，並告訴他可以撥打 1925 安心專線（24 小時）或 1995 生命線。`;
+const errMsg=c=>({rate_limited:"師父這會兒忙不過來，請稍後再請教。",session_expired:"登入已過期，請重新登入 Claude 後再試。",refused:"師父不便回答這個問題，換個問法試試。",empty_completion:"師父沉吟未語，請再試一次。"}[c]||"連線中斷，請再試一次。");
+const OFF=["not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed"];
+
+/* ---------- 朗讀與語音輸入 ---------- */
+let TTS=null,DICT=null,dictTarget=null,dictSt=null;
+const MIC_SVG=`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`;
+const SPK_SVG=`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>`;
+const micHTML=id=>`<button type="button" class="mic" data-t="${id}" hidden>${MIC_SVG}<span>語音輸入</span></button><span class="micst" data-s="${id}"></span>`;
+function bindMics(){
+  stage.querySelectorAll(".mic").forEach(b=>{
+    b.hidden=!DICT;
+    b.onclick=()=>{
+      if(!DICT)return;
+      if(DICT.active()&&dictTarget&&dictTarget.id===b.dataset.t){DICT.stop().catch(()=>{});return}
+      if(DICT.active())DICT.stop().catch(()=>{});
+      dictTarget=$(b.dataset.t);dictSt=stage.querySelector(`.micst[data-s="${b.dataset.t}"]`);
+      DICT.start().catch(e=>{const c=e&&e.code;
+        if(c==="not_granted"||c==="unavailable"){DICT=null;bindMics()}
+        if(dictSt)dictSt.textContent=c==="not_granted"?"未允許使用麥克風，可以直接打字。":c==="dismissed"?"":c==="no_gesture"?"請再按一次語音輸入。":c==="stopped"?"":"語音輸入暫時無法使用，請改用打字。"});
+    };
+  });
+  micLabels(DICT&&DICT.active());
+}
+function micLabels(on){stage.querySelectorAll(".mic").forEach(b=>{const me=on&&dictTarget&&dictTarget.id===b.dataset.t;b.classList.toggle("on",!!me);b.querySelector("span").textContent=me?"聆聽中，按此停止":"語音輸入"})}
+function readBtnState(){const b=$("rdb");if(!b)return;const on=TTS&&TTS.active();b.innerHTML=SPK_SVG+(on?"停止朗讀":"請師父唸給我聽")}
+(async()=>{try{
+  if(!window.claude||!claude.use)return;
+  const [tt,dc]=await Promise.all([claude.use("tts").catch(()=>null),claude.use("dictation").catch(()=>null)]);
+  TTS=tt;DICT=dc;
+  if(DICT){
+    DICT.onFinal(({text})=>{if(!dictTarget)return;const v=dictTarget.value;dictTarget.value=(v?v+text:text.trimStart()).slice(0,+dictTarget.maxLength||300);if(dictSt)dictSt.textContent=""});
+    DICT.onPartial(({text})=>{if(dictSt)dictSt.textContent=text?"…"+text:""});
+    DICT.onState(({state,reason})=>{micLabels(state!=="idle");if(state==="idle"&&(reason==="not_granted"||reason==="unavailable")){DICT=null;bindMics()}});
+  }
+  if(TTS)TTS.onState(({state,reason})=>{readBtnState();if(state==="idle"&&(reason==="not_granted"||reason==="unavailable")){TTS=null;const r=$("rdw");if(r)r.hidden=true}});
+  bindMics();const r=$("rdw");if(r&&TTS&&r.dataset.ok)r.hidden=false;
+}catch(e){}})();
+
+/* ---------- 共用解說頁：宣紙＋師父對話＋後記 ----------
+   cfg = {seal, label, top(rec)→HTML, prompt(rec)→文字, master, again(), afterRender(rec)} */
+function reading(rec,live,cfg){
+  show(`<article class="sheet" style="--master:'${cfg.master}'" aria-label="${esc(cfg.label)}">
+    <div class="seal" aria-hidden="true">${cfg.seal}</div>
+    <p class="meta">${fmt(rec.ts)}・${esc(cfg.label)}</p>
+    ${rec.q?`<p class="q"><b>心中所問</b>${esc(rec.q)}</p>`:""}
+    ${cfg.top(rec)}
+    <h2>${cfg.master}解說</h2>
+    <div class="rd" id="rdw" hidden><button type="button" class="bp" id="rdb"></button><span class="mnote" id="rdm" style="margin:0"></span></div>
+    <div class="turns" id="tns"></div>
+    <div id="mc"></div>
+    <section class="after" id="af" ${rec.chat.length?"":"hidden"}>
+      <label class="lbl" for="nt" style="color:var(--pmut)">後記（事後回來寫下應驗與心得）</label>
+      <textarea id="nt" maxlength="500">${esc(rec.note||"")}</textarea>
+      <div class="row" style="justify-content:flex-start"><button type="button" class="bp" id="sv">儲存後記</button><span class="ok" id="sm" aria-live="polite"></span></div>
+      <div class="cf" id="da"><button type="button" class="bp soft" id="dbtn">刪除這筆紀錄</button></div>
+    </section>
+  </article>
+  <div class="row">${live?`<button type="button" class="bm" id="again">再問一次</button>`:`<button type="button" class="bm" id="back">回到紀錄</button>`}<button type="button" class="bs" id="hm">回到起點</button></div>`);
+  if(cfg.afterRender)cfg.afterRender(rec);
+  const tns=$("tns"),mc=$("mc");
+  const add=(role,text)=>{const p=document.createElement("p");p.className="turn "+(role==="assistant"?"m":"u");p.textContent=text;tns.appendChild(p);return p};
+  rec.chat.forEach(t=>add(t.role,t.content));
+  const rdw=$("rdw");
+  const readOk=()=>{const has=rec.chat.some(t=>t.role==="assistant");rdw.dataset.ok=has?"1":"";rdw.hidden=!(has&&TTS);readBtnState()};
+  $("rdb").onclick=()=>{
+    if(!TTS)return;
+    if(TTS.active()){TTS.stop().catch(()=>{});return}
+    const last=[...rec.chat].reverse().find(t=>t.role==="assistant");if(!last)return;
+    const lines=[];last.content.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean).forEach(s=>{for(let k=0;k<s.length;k+=1900)lines.push({text:s.slice(k,k+1900)})});
+    $("rdm").textContent="";
+    TTS.speak(lines.slice(0,100),{language:"zh-TW",rate:.95}).catch(e=>{const c=e&&e.code;
+      if(c==="not_granted"){TTS=null;rdw.hidden=true;return}
+      $("rdm").textContent=c==="stopped"?"":c==="rate_limited"?"朗讀次數有點多，請稍後再試。":c==="no_gesture"?"請再按一次。":"朗讀暫時無法使用。"}).finally(readBtnState);
+    readBtnState();
+  };
+  readOk();
+  const sm=$("sm");
+  $("sv").onclick=async()=>{rec.note=$("nt").value.trim().slice(0,500);sm.textContent=(await save(rec))?"後記已儲存":"沒有存成功，請稍後再試"};
+  $("dbtn").onclick=()=>{$("da").innerHTML=`<span>確定刪除？刪除後無法復原。</span><button type="button" class="bp" id="dy">確定刪除</button><button type="button" class="bp soft" id="dn">取消</button>`;
+    $("dy").onclick=async()=>{await del(rec.id);history()};$("dn").onclick=()=>reading(rec,false,cfg)};
+  const ag=$("again");if(ag)ag.onclick=cfg.again;
+  const bk=$("back");if(bk)bk.onclick=history;
+  $("hm").onclick=()=>{home();window.scrollTo({top:0})};
+
+  function followUI(){
+    mc.innerHTML=`<div class="fu"><textarea id="ft" maxlength="300" placeholder="還想再請教師父的事…" aria-label="追問"></textarea><button type="button" class="bp" id="fs">請教</button></div><div class="row" style="justify-content:flex-start;margin-top:6px;align-items:center">${micHTML("ft")}</div>`;bindMics();
+    const ta=$("ft");$("fs").onclick=()=>{const v=ta.value.trim();v?ask(v):ta.focus()};
+  }
+  async function ask(f){
+    const s=await getS();
+    if(!s||off){
+      mc.innerHTML=`<p class="mnote">目前為單機瀏覽模式，內建師父無法回答${rec.chat.length?"（以上為當時的解說）":""}。可以複製下方請益詞，貼到 Claude 或其他 AI 請它解讀。</p><div class="row" style="justify-content:flex-start;margin-top:8px"><button type="button" class="bp" id="cpP">複製請益詞</button><span class="ok" id="cpOk" aria-live="polite"></span></div>`;
+      $("cpP").onclick=async()=>{const txt=cfg.prompt(rec);
+        try{await navigator.clipboard.writeText(txt);$("cpOk").textContent="已複製請益詞"}
+        catch(e){const ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();$("cpOk").textContent="已複製請益詞"}};
+      return;
+    }
+    const ab=new AbortController();let u=f?add("user",f):null;
+    const o=add("assistant","");o.innerHTML=`<span class="think">${cfg.master}正在沉思…</span>`;
+    mc.innerHTML=`<div class="row" style="margin-top:10px"><button type="button" class="bp" id="st">請師父先停</button></div>`;$("st").onclick=()=>ab.abort();
+    const base=cfg.prompt(rec);
+    const input=f?[{role:"user",content:base},...rec.chat.slice(-10),{role:"user",content:f}]:base;
+    const opt={signal:ab.signal,onText:({text})=>{o.textContent=text}};if(f)opt.cache=false;
+    const keep=t=>{rec.chat=rec.chat.concat(f?[{role:"user",content:f}]:[],[{role:"assistant",content:t}]).slice(-20);readOk();save(rec).then(r=>{$("af").hidden=false;if(!f&&live)sm.textContent=r?"已記入紀錄":"這台裝置無法儲存紀錄"});followUI()};
+    try{
+      const r=await s(input,opt);o.textContent=r.text;
+      if(r.truncated){const n=document.createElement("p");n.className="mnote";n.textContent="師父的話沒說完，可以再追問一句。";tns.appendChild(n)}
+      keep(r.text);
+    }catch(e){
+      const c=e&&e.code;
+      if(c==="cancelled"){if(e.text){o.textContent=e.text;keep(e.text)}else{o.remove();u&&u.remove();rec.chat.length?followUI():startUI()}return}
+      if(OFF.includes(c)){off=true;o.remove();u&&u.remove();ask(f);return}
+      if(c==="refused"||!(e&&e.text))o.remove();else o.textContent=e.text;
+      mc.innerHTML=`<p class="merr">${esc(errMsg(c))}</p><div class="row" style="margin-top:8px"><button type="button" class="bp" id="rt">再試一次</button></div>`;
+      $("rt").onclick=()=>{o.remove();u&&u.remove();ask(f)};
+    }
+  }
+  function startUI(){mc.innerHTML=`<div class="row" style="margin-top:6px"><button type="button" class="bp" id="st0">請師父開始解說</button></div>`;$("st0").onclick=()=>ask(null)}
+  if(live&&!rec.chat.length)ask(null);
+  else if(rec.chat.length)followUI();
+  else startUI();
+}
+
+/* ---------- 紀錄列表 ---------- */
+function history(){
+  const render=()=>{
+    const L=$("hl");if(!L)return;
+    if(!store.ready){L.innerHTML=`<li class="hm">正在讀取紀錄…</li>`;return}
+    const it=store.items.filter(r=>r&&KIND[r.kind]);
+    if(!it.length){L.innerHTML=`<li class="hm">還沒有紀錄。每次解說完會自動記在這裡。</li>`;return}
+    L.innerHTML=it.map(r=>`<li><button type="button" data-id="${esc(r.id)}"><span class="hk">${KIND[r.kind]}</span><span class="hq">${esc(listTitle(r))}</span><span class="hm">${fmt(r.ts)}${r.note?"・有後記":""}</span></button></li>`).join("");
+    L.querySelectorAll("button[data-id]").forEach(b=>b.onclick=()=>{const r=store.items.find(x=>x.id===b.dataset.id);if(r)openRecord(Object.assign({},r,{chat:(r.chat||[]).slice()}))});
+  };
+  show(`<section class="panel"><h2>${HIST_TITLE}</h2><ul class="hl" id="hl"></ul>
+    <p class="note">${store.mode==="cloud"?"紀錄存在你的帳號裡，只有你自己看得到。":"紀錄目前存在這台裝置的瀏覽器裡。"}</p>
+    <button type="button" class="bm" id="hh">回到起點</button></section>`);
+  $("hh").onclick=home;onStore=render;render();
+}
+$("histBtn").onclick=history;
+
+
+/* ---------- 七十八張牌 ---------- */
+const MAJOR=[
+ ["愚者","新開始、冒險、純真、自由","魯莽、猶豫不前、不切實際"],
+ ["魔術師","創造、行動力、資源到位、溝通","能力未發揮、欺瞞、分心"],
+ ["女祭司","直覺、內在智慧、靜觀、秘密","忽略直覺、資訊不明、壓抑"],
+ ["皇后","豐盛、滋養、美感、享受","過度依賴、停滯、忽略自我照顧"],
+ ["皇帝","秩序、權威、穩定、責任","控制過度、僵化、缺乏紀律"],
+ ["教皇","傳統、指引、學習、信念","打破常規、教條固執、自己找答案"],
+ ["戀人","愛情、選擇、和諧、價值觀","失衡、難以抉擇、價值衝突"],
+ ["戰車","意志、前進、勝利、掌控","方向混亂、衝過頭、受阻"],
+ ["力量","勇氣、溫柔的力量、耐心、自信","自我懷疑、軟弱、情緒失控"],
+ ["隱者","內省、獨處、尋找答案、智慧","孤立、逃避、迷失"],
+ ["命運之輪","轉機、循環、機運、變化","低潮、抗拒變化、時機未到"],
+ ["正義","公平、因果、真相、決斷","不公、逃避責任、偏見"],
+ ["吊人","換個角度、暫停、犧牲、等待","拖延、無謂犧牲、卡住"],
+ ["死神","結束與重生、轉變、放下","抗拒改變、停滯、拖著不放"],
+ ["節制","平衡、調和、耐心、適度","失衡、過度、急躁"],
+ ["惡魔","慾望、束縛、執著、誘惑","掙脫束縛、覺醒、重拾自主"],
+ ["高塔","突變、打破舊局、真相揭露","延遲的改變、害怕改變、驚險避過"],
+ ["星星","希望、療癒、靈感、信心","失望、信心不足、迷惘"],
+ ["月亮","不安、潛意識、幻象、直覺","迷霧散去、恐懼消退、真相浮現"],
+ ["太陽","喜悅、成功、活力、坦誠","暫時陰霾、過度樂觀、成功延後"],
+ ["審判","覺醒、重生、召喚、回顧","自我懷疑、不願面對、錯過時機"],
+ ["世界","圓滿、完成、整合、新旅程","未竟之事、缺臨門一腳、延遲"]
+];
+const ROMAN=["0","I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX","XXI"];
+const SUITS=[
+ {k:"wands",n:"權杖",sym:"杖",el:"火",about:"行動、熱情、事業企圖",m:[
+  ["新的熱情、靈感、創業契機","延遲、缺乏動力"],["規劃、遠見、做決定","害怕未知、計畫不周"],["拓展、等待成果、眼光放遠","阻礙、進度落後"],["慶祝、安定、和樂","過渡不穩、家中不和"],["競爭、意見衝突、切磋","避免衝突、內耗"],["勝利、被肯定、好消息","自負、得不到認可"],["堅守立場、面對挑戰","疲於應付、退縮"],["快速進展、消息到來","延誤、匆忙出錯"],["堅持、防備、最後一哩","疲憊、固執防衛"],["負擔重、責任、壓力","放下重擔、學會分工"],["好奇、新點子、好消息","計畫空泛、三分鐘熱度"],["衝勁、冒險、熱情行動","衝動、急躁、半途而廢"],["自信、魅力、溫暖熱情","嫉妒、情緒化、自信不足"],["遠見、領導、開創","專斷、衝動、期望過高"]]},
+ {k:"cups",n:"聖杯",sym:"杯",el:"水",about:"情感、關係、內心感受",m:[
+  ["新感情、情感滿溢、直覺","情感壓抑、空虛"],["結合、互相吸引、夥伴","失和、關係失衡"],["友誼、歡聚、慶祝","過度玩樂、小圈圈"],["冷淡、沉思、錯過機會","重新投入、接受新機"],["失落、遺憾，卻仍有所剩","走出傷痛、釋懷"],["懷舊、童心、舊人舊事","活在過去、準備向前"],["幻想、選擇太多、白日夢","釐清思緒、做出選擇"],["離開、追尋更深的意義","迷惘、不敢離開"],["心願達成、滿足","貪心、表面滿足"],["家庭幸福、圓滿","家庭失和、期待落差"],["感性、浪漫消息、創意","情緒化、不成熟"],["浪漫、追求、邀約","不切實際、善變"],["溫柔、同理、直覺強","情緒依賴、過度犧牲"],["情緒成熟、包容、穩重","情緒壓抑、操控"]]},
+ {k:"swords",n:"寶劍",sym:"劍",el:"風",about:"思考、溝通、衝突與決斷",m:[
+  ["清晰、突破、真相","混亂、判斷失誤"],["兩難、僵持、逃避選擇","資訊揭露、做出決定"],["心痛、傷心、分離","療傷、釋放痛苦"],["休息、復原、沉澱","勉強撐著、該休息了"],["爭執、輸贏、得不償失","和解、放下爭端"],["過渡、離開困境、前往平靜","卡住、無法前進"],["策略、暗中行事、提防欺瞞","坦白、良心發現"],["受困、自我設限","解脫、看見出路"],["焦慮、失眠、擔憂","走出焦慮、向人求助"],["低谷、結束、觸底反彈","復原、重新站起"],["好奇、觀察、求知","八卦、說話欠考慮"],["果斷、直接、快速行動","魯莽、言語傷人"],["理性、獨立、直言","冷漠、尖酸"],["權威、理性、公正判斷","冷酷、濫用權威"]]},
+ {k:"pentacles",n:"錢幣",sym:"幣",el:"土",about:"金錢、工作、身體與現實生活",m:[
+  ["新財源、機會、實際收穫","錯失機會、財務規劃不佳"],["平衡、多工、保持彈性","手忙腳亂、失衡"],["合作、專業、被看見","團隊不合、品質不足"],["守財、安全感、保守","吝嗇、過度控制"],["匱乏、困難、需要求助","走出困境、得到幫助"],["分享、施與受、慷慨","施受不平衡、附帶條件"],["耐心、評估、等待收成","心急、投入不見成效"],["專注、磨練、精進手藝","敷衍、缺乏熱情"],["獨立、富足、享受成果","過度花費、依賴他人"],["傳承、家業、長久安穩","家產紛爭、不穩定"],["學習、踏實、新機會","拖延、不切實際"],["勤奮、穩定、負責","停滯、無聊、固執"],["務實、照顧、富足","過度操心、失衡"],["成功、穩健、財富","貪婪、過度保守"]]}
+];
+const RANK=["王牌","二","三","四","五","六","七","八","九","十","侍者","騎士","皇后","國王"];
+const RANKN=["A","2","3","4","5","6","7","8","9","10","侍","騎","后","王"];
+const DECK=[];
+MAJOR.forEach((m,i)=>DECK.push({id:"m"+String(i).padStart(2,"0"),n:m[0],num:ROMAN[i],sym:ROMAN[i],up:m[1],rv:m[2],major:true}));
+SUITS.forEach(s=>s.m.forEach((m,i)=>DECK.push({id:s.k+"-"+String(i+1).padStart(2,"0"),n:s.n+RANK[i],num:RANKN[i],sym:s.sym,up:m[0],rv:m[1],suit:s})));
+const CARD=Object.fromEntries(DECK.map(c=>[c.id,c]));
+
+const SPREADS={
+  one:{n:"單張指引",d:"抽一張，看此刻最需要的提醒。",pos:["指引"]},
+  three:{n:"過去・現在・未來",d:"三張牌看事情的來龍去脈。",pos:["過去","現在","未來"]},
+  choice:{n:"二選一",d:"在兩條路之間猶豫時，各看發展與結果。",pos:["目前處境","選擇甲的發展","選擇甲的結果","選擇乙的發展","選擇乙的結果"]},
+  celtic:{n:"凱爾特十字",d:"十張牌深入看一件事的全貌。",pos:["現況","阻礙或助力","意識中的目標","潛藏的根源","過去","近期未來","你的態度","外在環境","希望與擔憂","最終走向"]}
+};
+
+/* ---------- 美術：牌背、牌面 ---------- */
+const faceSrc=c=>ART.cards[c.id]||(ART.cardPath?ART.cardPath.replace("{id}",c.id):"");
+const backHTML=()=>`<div class="tc-back">${ART.back?`<img src="${esc(ART.back)}" alt="">`:""}</div>`;
+function faceHTML(c){const src=faceSrc(c);
+  return `<div class="tc-face${src?" has-art":""}" data-card="${c.id}">${src?`<img src="${esc(src)}" alt="${esc(c.n)}">`:""}<span class="tc-num">${c.num}</span><span class="tc-sym">${c.major?"✦":c.sym}</span><span class="tc-name">${c.n}</span></div>`}
+const cardHTML=(c,o={})=>`<div class="tcard${o.flip?" flipped":""}${o.rev?" rev":""}"${o.attr||""}><div class="tc-inner">${backHTML()}${c?faceHTML(c):`<div class="tc-face"></div>`}</div></div>`;
+
+/* ---------- 首頁：選牌陣 ---------- */
+function home(){
+  let sp="three";
+  show(`<p class="lead">靜下心，想著你想問的事，選一種牌陣。</p>
+  <section class="panel">
+    <div class="choose" id="sps" style="grid-template-columns:repeat(2,minmax(0,1fr))">${Object.entries(SPREADS).map(([k,s])=>`<button type="button" class="opt" data-k="${k}" aria-pressed="${k===sp}"><b>${s.n}</b><span>${s.d}（${s.pos.length} 張）</span></button>`).join("")}</div>
+    <div class="ask"><label class="lbl" for="qa">心中所問</label><textarea id="qa" maxlength="300" placeholder="例如：我和他接下來的關係會怎麼發展？這份工作適合我嗎？"></textarea>${micHTML("qa")}</div>
+    <div class="ab" id="abRow" hidden><div class="ask"><label class="lbl" for="oa">選擇甲</label><input id="oa" maxlength="40" placeholder="例如：留在現職"></div><div class="ask"><label class="lbl" for="ob">選擇乙</label><input id="ob" maxlength="40" placeholder="例如：接新工作"></div></div>
+    <label class="chk"><input type="checkbox" id="useRev" checked>啟用逆位牌（牌倒過來時有不同解釋）</label>
+    <div class="row"><button type="button" class="bm" id="go">開始洗牌</button></div>
+  </section>`);
+  bindMics();
+  stage.querySelectorAll("#sps .opt").forEach(b=>b.onclick=()=>{sp=b.dataset.k;stage.querySelectorAll("#sps .opt").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));$("abRow").hidden=sp!=="choice"});
+  $("go").onclick=()=>shuffle({kind:sp,q:$("qa").value.trim().slice(0,300),optA:($("oa").value||"").trim(),optB:($("ob").value||"").trim(),useRev:$("useRev").checked});
+}
+
+/* ---------- 洗牌 ---------- */
+function shuffleDeck(){const a=DECK.map(c=>c.id),r=new Uint32Array(a.length);crypto.getRandomValues(r);for(let i=a.length-1;i>0;i--){const j=r[i]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function shuffle(cfg){
+  show(`<section class="panel"><h2>洗牌</h2>
+    <p class="lead">${cfg.q?`「${esc(cfg.q)}」<br>`:""}默念你的問題，牌正在洗。</p>
+    <div class="deck shuf" id="dk">${cardHTML(null).repeat(6)}</div>
+    <div class="row"><button type="button" class="bm" id="cut" disabled>洗好了，抽牌</button><button type="button" class="bs" id="re">再洗一次</button></div></section>`);
+  const ready=()=>setTimeout(()=>{$("dk")&&$("dk").classList.remove("shuf");const c=$("cut");if(c)c.disabled=false},1700);
+  ready();
+  $("re").onclick=()=>{const d=$("dk");d.classList.remove("shuf");void d.offsetWidth;d.classList.add("shuf");$("cut").disabled=true;ready()};
+  $("cut").onclick=()=>draw(cfg,shuffleDeck());
+}
+
+/* ---------- 抽牌：扇形展開 ---------- */
+function draw(cfg,order){
+  const need=SPREADS[cfg.kind].pos.length,N=22,pool=order.slice(0,N),picks=[];
+  show(`<section class="panel"><h2>抽牌</h2>
+    <p class="picked" id="pk">憑直覺抽出 ${need} 張（0／${need}）</p>
+    <div class="fan" id="fan">${pool.map((id,i)=>cardHTML(null,{attr:` data-i="${i}" tabindex="0" role="button" aria-label="第 ${i+1} 張牌"`})).join("")}</div>
+    <p class="note">依抽出的順序放入牌陣位置。</p></section>`);
+  const fan=$("fan");
+  const lay=()=>{const W=fan.clientWidth,cw=Math.max(46,Math.min(78,W/7)),step=Math.min(cw*.62,(W-cw*1.6)/(N-1));
+    fan.querySelectorAll(".tcard").forEach((el,i)=>{const t=i-(N-1)/2;el.style.setProperty("--cw",cw+"px");el.style.setProperty("--x",(W/2-cw/2+t*step)+"px");el.style.setProperty("--r",(t*2.2)+"deg")})};
+  lay();const ro=new ResizeObserver(lay);ro.observe(fan);
+  const take=el=>{if(el.classList.contains("taken")||picks.length>=need)return;el.classList.add("taken");
+    const id=pool[+el.dataset.i];const rv=new Uint32Array(1);crypto.getRandomValues(rv);
+    picks.push({id,rev:cfg.useRev&&rv[0]%2===1});$("pk").textContent=`憑直覺抽出 ${need} 張（${picks.length}／${need}）`;
+    if(picks.length===need){ro.disconnect();setTimeout(()=>reveal(cfg,picks),550)}};
+  fan.querySelectorAll(".tcard").forEach(el=>{el.onclick=()=>take(el);el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();take(el)}}});
+}
+
+/* ---------- 翻牌 ---------- */
+const posName=(cfg,i)=>{const p=SPREADS[cfg.kind].pos[i];if(cfg.kind!=="choice")return p;return p.replace("選擇甲",cfg.optA?`「${cfg.optA}」`:"選擇甲").replace("選擇乙",cfg.optB?`「${cfg.optB}」`:"選擇乙")};
+function reveal(cfg,picks){
+  show(`<section class="panel"><h2>${SPREADS[cfg.kind].n}</h2>
+    <p class="lead">點牌翻開，或一次全部翻開。</p>
+    <div class="spread${cfg.kind==="celtic"?" celtic":""}">${picks.map((p,i)=>`<div class="slotc"><span class="pos">${i+1}・${esc(posName(cfg,i))}</span>${cardHTML(CARD[p.id],{rev:p.rev,attr:` data-i="${i}" tabindex="0" role="button" aria-label="翻開第 ${i+1} 張"`})}<span class="cn" id="cn${i}"></span></div>`).join("")}</div>
+    <div class="row"><button type="button" class="bs" id="all">全部翻開</button><button type="button" class="bm" id="ask" disabled>請塔羅師父解讀</button></div></section>`);
+  let open=0;
+  const flip=el=>{if(el.classList.contains("flipped"))return;el.classList.add("flipped");const i=+el.dataset.i,c=CARD[picks[i].id];
+    $("cn"+i).textContent=c.n+(picks[i].rev?"（逆位）":"（正位）");if(++open===picks.length)$("ask").disabled=false};
+  stage.querySelectorAll(".slotc .tcard").forEach(el=>{el.onclick=()=>flip(el);el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();flip(el)}}});
+  $("all").onclick=()=>stage.querySelectorAll(".slotc .tcard").forEach((el,i)=>setTimeout(()=>flip(el),i*160));
+  $("ask").onclick=()=>openRecord({id:newId(),ts:Date.now(),kind:cfg.kind,q:cfg.q,optA:cfg.optA,optB:cfg.optB,cards:picks.map((p,i)=>({id:p.id,rev:p.rev})),chat:[],note:""},true);
+}
+
+/* ---------- 解說 ---------- */
+const listTitle=r=>(r.q||"未寫下所問")+"・"+(r.cards||[]).map(c=>CARD[c.id]?CARD[c.id].n:"").join("、");
+function prompt(rec){
+  const sp=SPREADS[rec.kind];
+  const lines=rec.cards.map((x,i)=>{const c=CARD[x.id];return `${i+1}. 【${posName(rec,i)}】${c.n}${x.rev?"（逆位）":"（正位）"}：${x.rev?c.rv:c.up}${c.suit?`；${c.suit.n}屬${c.suit.el}，代表${c.suit.about}`:"；大阿爾克那"}`}).join("\n");
+  return `你是一位溫和、有經驗的塔羅師父，使用偉特塔羅牌。這次用的是「${sp.n}」牌陣。
+
+【所問】${rec.q||"（沒有寫下，請就他目前的整體狀態來談）"}
+${rec.kind==="choice"?`選擇甲：${rec.optA||"（未寫）"}；選擇乙：${rec.optB||"（未寫）"}\n`:""}
+【抽到的牌】
+${lines}
+
+請依牌陣位置逐張解說，說明這張牌在這個位置的意思，再把整副牌串成一個完整的故事，看出整體的主題（例如大牌多寡、哪個花色多）。${rec.kind==="choice"?"比較兩條路各自的發展，但最後的選擇交還給他，不要替他決定。":""}最後扣回所問，給兩三個具體、做得到的建議。逆位牌講成能量受阻或需要調整，不要講得可怕。${rec.kind==="celtic"?"十張牌較多，全文可放寬到約七百到九百字。":""}
+
+${COMMON}`;
+}
+function openRecord(rec,live){
+  const sp=SPREADS[rec.kind]||SPREADS.three;
+  reading(rec,!!live,{
+    seal:"心有<br>所問",master:"塔羅師父",label:`塔羅・${sp.n}`,prompt,again:home,
+    top:r=>`<div class="cards-row">${r.cards.map((x,i)=>{const c=CARD[x.id];return `<div class="it">${cardHTML(c,{flip:true,rev:x.rev})}<div><span class="p">${i+1}・${esc(posName(r,i))}</span><b>${c.n}${x.rev?"・逆位":""}</b><small>${x.rev?c.rv:c.up}</small></div></div>`}).join("")}</div>`
+  });
+}
+
+home();
+}
+</script>
+</div>
+<script src="site-nav.js?v=8" data-page="tarot"></script>
+<script src="enhance.js?v=6" data-page="tarot"></script>
+</body>
+</html>
