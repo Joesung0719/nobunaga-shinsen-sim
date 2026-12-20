@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>塔羅占卜｜真戰登用模擬器</title>
+<title>塔羅占卜</title>
 <meta name="claude:search" content="七十八張偉特塔羅牌線上抽牌占卜，可選單張指引、過去現在未來三張牌、二選一與凱爾特十字牌陣，寫下問題後洗牌、親手抽牌、翻牌，正逆位都有牌義，請塔羅師父依牌陣位置解說並可追問，紀錄存在自己的帳號。畫面是月夜水墨星空風格。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Playfair+Display:wght@600;700&family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
-/* ====== 占卜頁共用：漆黑為底、金箔為光、宣紙為解說、朱砂為重點（配色已對齊真戰站） ====== */
-:root{color-scheme:dark;--bg:#121010;--bg2:#1d1917;--line:rgba(227,183,90,.28);--soft:rgba(163,152,130,.28);--ink:#efe3c8;--muted:#a39882;--gold:#e3b75a;--gold2:#f6e7bd;--red:#c8442c;--red2:#e0604e;--paper:#f1e8d5;--pink:#281c13;--pmut:#6b5741;
---fd:"Noto Serif TC","Songti TC","PMingLiU",serif;--fb:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+/* ====== 占卜頁共用：午夜藍星空為底、古金為光、象牙白為解說（西洋神秘學風） ====== */
+:root{color-scheme:dark;--bg:#070b1e;--bg2:#121836;--line:rgba(212,175,105,.28);--soft:rgba(154,166,214,.28);--ink:#f4eedb;--muted:#a9b2d8;--gold:#d4af69;--gold2:#f2e2b6;--red:#c05a78;--red2:#d97b93;--paper:#f4eedb;--pink:#262038;--pmut:#6f678c;
+--fd:"Cormorant Garamond","Noto Serif TC","Songti TC","PMingLiU",serif;--fb:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg);scroll-padding-top:24px}
-body{margin:0;background:radial-gradient(ellipse 120% 70% at 50% 0%,#1c1713,#121010 55%,#0b0908);color:var(--ink);font:18px/1.85 var(--fb);overflow-x:clip;min-height:100dvh}
+body{margin:0;background:radial-gradient(ellipse 120% 70% at 50% 0%,#1c1713,#070b1e 55%,#04061a);color:var(--ink);font:18px/1.85 var(--fb);overflow-x:clip;min-height:100dvh}
 button,textarea,input,select{font:inherit}
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -22,7 +22,7 @@ button,textarea,input,select{font:inherit}
 
 /* 紀錄鈕（.gh） */
 .top{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:55;display:flex;gap:8px}
-.gh{color:var(--ink);background:rgba(18,14,12,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-size:15px;min-height:40px;cursor:pointer}
+.gh{color:var(--ink);background:rgba(10,13,36,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-size:15px;min-height:40px;cursor:pointer}
 .gh:hover,.gh[aria-pressed=true]{color:var(--gold2);border-color:var(--gold)}
 @media(max-width:560px){
   .top{right:max(8px,env(safe-area-inset-right));gap:6px}
@@ -32,47 +32,46 @@ button,textarea,input,select{font:inherit}
 /* ---------- 【美術位】頁首主視覺 .art-hero ----------
    Muse：在 ART.hero 填入圖片或影片路徑即可替換；留空時顯示下方 CSS 畫的夜空。 */
 .art-hero{position:relative;overflow:hidden;border-radius:14px;border:1px solid rgba(217,184,108,.35);margin:58px auto 4px;max-width:860px;height:clamp(240px,44vh,410px);background:
-  radial-gradient(circle at 78% 26%,rgba(250,236,198,.95) 0 34px,rgba(227,183,90,.25) 35px,transparent 120px),
+  radial-gradient(circle at 78% 26%,rgba(250,236,198,.95) 0 34px,rgba(212,175,105,.25) 35px,transparent 120px),
   radial-gradient(ellipse 120% 80% at 50% 110%,#2a2118,transparent 60%),
-  linear-gradient(#0b0908,#1d1917 70%,#121010)}
+  linear-gradient(#04061a,#121836 70%,#070b1e)}
 .art-hero img,.art-hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.88) contrast(1.05);animation:scrollOpen 2.6s cubic-bezier(.22,.61,.36,1) both}
 .art-hero .stars{position:absolute;inset:0;pointer-events:none}
-.art-hero .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#f6e7bd;animation:tw 3.6s ease-in-out infinite}
+.art-hero .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#f2e2b6;animation:tw 3.6s ease-in-out infinite}
 @keyframes tw{50%{opacity:.25}}
 @keyframes scrollOpen{from{clip-path:inset(0 50% 0 50%);filter:blur(6px) brightness(.95)}to{clip-path:inset(0 0 0 0);filter:brightness(.88) contrast(1.05)}}
-.art-hero .ink-cap{position:absolute;right:16px;bottom:16px;writing-mode:vertical-rl;font-weight:700;font-size:15px;letter-spacing:.3em;color:#2b1d14;background:rgba(241,232,213,.78);padding:10px 5px;border-radius:3px;z-index:2}
 .art-hero.has-art .stars,.art-hero.has-art .hero-fallback{display:none}
 
 .ttl{position:relative;z-index:2;text-align:center;margin-top:14px;padding:0 16px}
-h1{font:700 clamp(38px,8vw,54px)/1.08 var(--fd);letter-spacing:.34em;padding-left:.34em;margin:0;color:var(--gold2);text-shadow:0 2px 22px rgba(227,183,90,.3),0 4px 14px #000}
+h1{font:700 clamp(38px,8vw,54px)/1.08 var(--fd);letter-spacing:.34em;padding-left:.34em;margin:0;color:var(--gold2);text-shadow:0 2px 22px rgba(212,175,105,.3),0 4px 14px #000}
 .sub{font:19px/1.6 var(--fd);color:var(--muted);letter-spacing:.24em;padding-left:.24em;margin:6px 0 0}
-.sky-now{font:14px/1.5 var(--fb);color:rgba(227,183,90,.82);letter-spacing:.14em;margin:6px 0 0}
+.sky-now{font:14px/1.5 var(--fb);color:rgba(212,175,105,.82);letter-spacing:.14em;margin:6px 0 0}
 
 /* 舞台、面板、按鈕 */
 main{max-width:760px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-right)) 52px max(16px,env(safe-area-inset-left))}
 .stg{display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center}
 .fade{animation:fade .6s ease}@keyframes fade{from{opacity:0;transform:translateY(8px)}}
 .lead{margin:0;max-width:30em}
-.panel{width:100%;background:linear-gradient(180deg,rgba(29,25,23,.88),rgba(18,16,16,.92));border:1px solid var(--line);border-radius:14px;padding:clamp(20px,4.5vw,32px) clamp(16px,4.5vw,30px);display:flex;flex-direction:column;align-items:center;gap:18px}
+.panel{width:100%;background:linear-gradient(180deg,rgba(18,22,52,.88),rgba(10,13,36,.92));border:1px solid var(--line);border-radius:14px;padding:clamp(20px,4.5vw,32px) clamp(16px,4.5vw,30px);display:flex;flex-direction:column;align-items:center;gap:18px}
 .panel h2{font:700 30px var(--fd);color:var(--gold2);letter-spacing:.2em;margin:0}
 .choose{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%}
 @media(max-width:620px){.choose{grid-template-columns:1fr}}
-.opt{background:linear-gradient(180deg,rgba(29,25,23,.9),rgba(18,16,16,.94));border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:4px}
-.opt:hover,.opt[aria-pressed=true]{border-color:var(--gold);background:rgba(42,34,24,.95)}
+.opt{background:linear-gradient(180deg,rgba(18,22,52,.9),rgba(10,13,36,.94));border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:4px}
+.opt:hover,.opt[aria-pressed=true]{border-color:var(--gold);background:rgba(40,36,84,.95)}
 .opt[aria-pressed=true]{box-shadow:0 0 0 1px var(--gold) inset}
 .opt b{font:700 22px/1.25 var(--fd);color:var(--gold2);letter-spacing:.1em}
 .opt span{font-size:15px;color:var(--muted);line-height:1.6}
 .ask{width:100%;max-width:32em;display:flex;flex-direction:column;gap:6px;text-align:left}
 .lbl{font-size:15px;color:var(--muted);letter-spacing:.1em}
-.ask textarea,.ask input,.ask select{background:rgba(18,16,16,.7);color:var(--ink);border:1px solid var(--soft);border-radius:10px;padding:10px 13px;font-size:17px}
+.ask textarea,.ask input,.ask select{background:rgba(10,13,36,.7);color:var(--ink);border:1px solid var(--soft);border-radius:10px;padding:10px 13px;font-size:17px}
 .ask textarea{min-height:3.4em;resize:vertical}
-.bm{font:700 23px var(--fd);letter-spacing:.14em;color:#1d1409;background:linear-gradient(#f5e1a8,#d8b160 55%,#bf9241);border:1px solid #faecc8;border-radius:12px;padding:12px 32px;min-height:56px;cursor:pointer;box-shadow:0 8px 26px rgba(217,184,108,.25)}
+.bm{font:700 23px var(--fd);letter-spacing:.14em;color:#1c1830;background:linear-gradient(#f5e1a8,#d8b160 55%,#bf9241);border:1px solid #faecc8;border-radius:12px;padding:12px 32px;min-height:56px;cursor:pointer;box-shadow:0 8px 26px rgba(217,184,108,.25)}
 .bm:disabled{opacity:.4;cursor:default;box-shadow:none}
-.bs{color:var(--gold);background:rgba(29,25,23,.6);border:1px solid rgba(227,183,90,.5);border-radius:10px;padding:9px 22px;min-height:46px;cursor:pointer;font-size:17px}
+.bs{color:var(--gold);background:rgba(18,22,52,.6);border:1px solid rgba(212,175,105,.5);border-radius:10px;padding:9px 22px;min-height:46px;cursor:pointer;font-size:17px}
 .row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 .note{color:var(--muted);font-size:14px;margin:0;max-width:32em}
-.mic{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;color:var(--gold2);background:rgba(29,25,23,.65);border:1px solid rgba(227,183,90,.45);border-radius:999px;padding:4px 14px;min-height:40px;font-size:15px;cursor:pointer}
-.mic.on{color:#fff;background:#8a2a1e;border-color:var(--red2)}
+.mic{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;color:var(--gold2);background:rgba(18,22,52,.65);border:1px solid rgba(212,175,105,.45);border-radius:999px;padding:4px 14px;min-height:40px;font-size:15px;cursor:pointer}
+.mic.on{color:#fff;background:#8e3a5c;border-color:var(--red2)}
 .mic svg{width:16px;height:16px}
 .micst{font-size:14px;color:var(--muted);min-height:1.4em}
 
@@ -95,7 +94,7 @@ main{max-width:760px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-rig
 .bp.soft{color:#5c4730;border-color:#b89c6e}
 .after{display:flex;flex-direction:column;gap:8px;border-top:1px dashed #bfa478;margin-top:18px;padding-top:16px}
 .ok{font-size:15px;color:#2f5c4e}
-.merr{font-size:16px;color:#8a2a1e;margin:6px 0 0}
+.merr{font-size:16px;color:#8e3a5c;margin:6px 0 0}
 .mnote{font-size:15px;color:var(--pmut);margin:6px 0 0}
 .cf{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:15px;color:var(--pmut)}
 .rd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
@@ -106,7 +105,7 @@ main{max-width:760px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-rig
 
 /* 紀錄列表 */
 .hl{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:10px}
-.hl button{width:100%;text-align:left;color:var(--ink);background:rgba(29,25,23,.85);border:1px solid var(--soft);border-radius:12px;padding:12px 16px;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:center;min-height:64px}
+.hl button{width:100%;text-align:left;color:var(--ink);background:rgba(18,22,52,.85);border:1px solid var(--soft);border-radius:12px;padding:12px 16px;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:center;min-height:64px}
 .hl button:hover{border-color:var(--gold)}
 .hk{grid-row:span 2;font:700 20px var(--fd);color:var(--gold);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
 .hq{font-size:17px;overflow-wrap:anywhere}
@@ -125,9 +124,9 @@ main{max-width:760px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-rig
 .tc-back,.tc-face{position:absolute;inset:0;border-radius:calc(var(--cw,96px)*.07);backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .tc-back{border:1px solid #b8955a;background:
   radial-gradient(circle at 50% 50%,rgba(246,231,189,.9) 0 6%,transparent 7%),
-  radial-gradient(circle at 50% 50%,transparent 0 17%,rgba(227,183,90,.65) 18% 19%,transparent 20%),
-  repeating-conic-gradient(from 0deg at 50% 50%,rgba(227,183,90,.16) 0 10deg,transparent 10deg 20deg),
-  radial-gradient(ellipse at 50% 40%,#2a2118,#121010 75%);box-shadow:inset 0 0 0 calc(var(--cw,96px)*.05) #121010,inset 0 0 0 calc(var(--cw,96px)*.06) rgba(223,192,122,.6),0 6px 18px rgba(0,0,0,.5)}
+  radial-gradient(circle at 50% 50%,transparent 0 17%,rgba(212,175,105,.65) 18% 19%,transparent 20%),
+  repeating-conic-gradient(from 0deg at 50% 50%,rgba(212,175,105,.16) 0 10deg,transparent 10deg 20deg),
+  radial-gradient(ellipse at 50% 40%,#2a2118,#070b1e 75%);box-shadow:inset 0 0 0 calc(var(--cw,96px)*.05) #070b1e,inset 0 0 0 calc(var(--cw,96px)*.06) rgba(223,192,122,.6),0 6px 18px rgba(0,0,0,.5)}
 .tc-back img,.tc-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tc-face{transform:rotateY(180deg);background:linear-gradient(#f6eedb,#e8dcc0);border:1px solid #8a6a35;color:#3a2814;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8% 6%;text-align:center}
 .tcard.rev .tc-face{transform:rotateY(180deg) rotate(180deg)}
@@ -173,43 +172,53 @@ main{max-width:760px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-rig
 .cards-row small{display:block;font-size:13.5px;color:var(--pmut);line-height:1.5}
 .cards-row .p{font-size:12.5px;color:var(--red);letter-spacing:.1em}
 
-/* ====== 真戰站共用外框：漆黑＋金箔（與 index/generals/land/slg 一致） ====== */
-:root{--display:"Noto Serif TC","Songti TC","PMingLiU",serif;--body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
-.wrap{max-width:900px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
-header.top{position:static;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header.top h1{font-family:var(--display);font-weight:900;font-size:1.6rem;margin:0;letter-spacing:.08em;color:var(--gold);padding-left:0}
-header.top p{margin:4px 0 0;color:var(--muted);font-size:.85rem;letter-spacing:.14em}
-nav.site{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
-nav.site a{color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 14px;font-size:.85rem;white-space:nowrap}
-nav.site a[aria-current]{color:#121010;background:var(--gold);border-color:var(--gold)}
+
+/* ====== 西洋神秘學外框：午夜藍星空、古金、象牙白 ====== */
+:root{--fw:"Cormorant Garamond","Playfair Display","Noto Serif TC",serif}
+body{background:radial-gradient(ellipse 130% 80% at 50% -10%,#1b2350 0%,#0b1030 45%,#05071a 100%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.85;background-image:
+ radial-gradient(1.5px 1.5px at 12% 22%,#fff8e0 50%,transparent 51%),
+ radial-gradient(1px 1px at 28% 68%,#dfe6ff 50%,transparent 51%),
+ radial-gradient(1.5px 1.5px at 44% 12%,#fff 50%,transparent 51%),
+ radial-gradient(1px 1px at 61% 38%,#ffeec2 50%,transparent 51%),
+ radial-gradient(2px 2px at 76% 18%,#fff8e0 50%,transparent 51%),
+ radial-gradient(1px 1px at 88% 55%,#dfe6ff 50%,transparent 51%),
+ radial-gradient(1.5px 1.5px at 8% 82%,#ffeec2 50%,transparent 51%),
+ radial-gradient(1px 1px at 35% 90%,#fff 50%,transparent 51%),
+ radial-gradient(1px 1px at 54% 76%,#dfe6ff 50%,transparent 51%),
+ radial-gradient(1.5px 1.5px at 93% 86%,#fff8e0 50%,transparent 51%),
+ radial-gradient(1px 1px at 69% 92%,#ffeec2 50%,transparent 51%),
+ radial-gradient(1px 1px at 20% 45%,#fff 50%,transparent 51%);
+ animation:starTwinkle 5s ease-in-out infinite alternate}
+@keyframes starTwinkle{from{opacity:.45}to{opacity:.95}}
+.wrap{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:26px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
+.masthead{text-align:center;padding:10px 0 2px}
+.masthead .eyebrow{font-family:var(--fw);font-size:15px;letter-spacing:.55em;padding-left:.55em;color:var(--gold);margin:0;text-transform:uppercase}
+.masthead h1{font-family:var(--fw);font-weight:700;font-size:clamp(40px,8vw,58px);letter-spacing:.22em;padding-left:.22em;margin:4px 0 0;color:var(--gold2);text-shadow:0 2px 26px rgba(212,175,105,.35),0 4px 16px #000}
+.masthead .orn{color:var(--gold);letter-spacing:.6em;padding-left:.6em;margin:8px 0 0;font-size:14px}
+.masthead .sub2{font-family:var(--fd);color:var(--muted);letter-spacing:.3em;padding-left:.3em;margin:6px 0 0;font-size:16px}
 .page-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .page-tools .gh,.page-tools a.gh{text-decoration:none;display:inline-flex;align-items:center}
-.art-hero{margin:0 auto;width:100%}
+.art-hero{margin:0 auto;width:100%;border-color:rgba(212,175,105,.45);box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 4px rgba(212,175,105,.08)}
 .ttl{margin-top:0}
 main{padding-top:6px}
-.foot{padding-bottom:96px}
-
-/* enhance.css 的 .tcard 是戰棋戰術卡，與塔羅牌同名，覆寫回牌面樣式 */
-.wrap .tcard{padding:0;border:0;background:none;box-shadow:none;display:block}
-.slotc .tcard:hover,.deck .tcard:hover,.cards-row .tcard:hover{transform:none}
-@media(max-width:560px){header.top>nav.site{width:100%;order:-1;margin-left:0}nav.site a{flex:1;text-align:center;padding:6px 6px}}
+.foot{padding-bottom:48px}
+.sheet{border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.45),inset 0 0 0 1px rgba(154,123,45,.35)}
+.sheet .seal{border-radius:50%;transform:rotate(0);border-color:rgba(154,123,45,.75);color:#8a6a2a;background:radial-gradient(circle,rgba(212,175,105,.16),transparent 70%)}
 </style>
-<link rel="stylesheet" href="enhance.css?v=5">
 </head>
 <body>
 <div class="wrap">
-  <header class="top">
-    <div>
-      <h1>塔羅占卜</h1>
-      <p>心有所問・牌有所應</p>
-    </div>
-    <nav class="site" aria-label="頁面"><a href="./">登用模擬</a><a href="generals.html">武將資料庫</a><a href="land.html">組隊分析</a><a href="slg.html?m=camp">Q版戰棋</a></nav>
+  <header class="masthead">
+    <p class="eyebrow">Tarot</p>
+    <h1>塔羅占卜</h1>
+    <p class="orn" aria-hidden="true">✦ ☾ ✦</p>
+    <p class="sub2">心有所問・牌有所應</p>
   </header>
 
 <!-- 【美術位】頁首主視覺：在下方 ART.hero 填入圖片或影片路徑 -->
 <header class="art-hero" data-art="hero">
   <div class="stars"></div>
-  <span class="ink-cap">塔羅占卜</span>
 </header>
 
 <div class="page-tools"><button class="gh" id="histBtn" type="button">塔羅紀錄</button><a class="gh" href="zodiac.html">星座運勢 →</a></div>
@@ -221,7 +230,7 @@ main{padding-top:6px}
 /* =====================================================================
    【美術替換區】Muse 只要改這裡：
    - hero     ：頁首主視覺（圖片或 .mp4），建議 1720×820
-   - music    ：背景雅樂 mp3（本站改由全站配樂播放器負責，預設曲：出陣吟唱 opening.mp3，見 enhance.js DEFAULT）
+   - music    ：背景配樂 mp3（西洋天體氛圍樂，頁面右上「配樂」開關）
    - back     ：牌背圖，建議 700×1200
    - cardPath ：78 張牌面的路徑樣式，{id} 會換成牌的代號，例如 "media/tarot/{id}.webp"
                 代號：大阿爾克那 m00–m21；小阿爾克那 wands-01…14、cups-01…14、
@@ -230,9 +239,9 @@ main{padding-top:6px}
    留空字串 "" 就用程式內建的暫代樣式。
    ===================================================================== */
 const ART={
-  hero:"assets/bg/rain.webp",
-  music:"",
-  back:"",
+  hero:"media/tarot/hero.webp",
+  music:"media/celestial.mp3",
+  back:"media/tarot/back.webp",
   cardPath:"",
   cards:{}
 };
@@ -240,7 +249,7 @@ const NS="taluo";
 const KIND={one:"單張",three:"三張",choice:"二選一",celtic:"十字"};
 const HIST_TITLE="塔羅紀錄";
 
-/* ====== 全館共用程式：紀錄、Claude 師父、朗讀、語音輸入、雅樂、美術位 ====== */
+/* ====== 全館共用程式：紀錄、Claude 師父、朗讀、語音輸入、配樂、美術位 ====== */
 const $=id=>document.getElementById(id);
 const stage=$("stage");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -586,7 +595,21 @@ home();
 }
 </script>
 </div>
-<script src="site-nav.js?v=8" data-page="tarot"></script>
-<script src="enhance.js?v=6" data-page="tarot"></script>
+
+<script>
+/* 配樂：西洋天體氛圍樂，兩頁共用同一首與同一開關記憶 */
+(function(){
+  var KEY="celestial-music", btn=document.createElement("button");
+  btn.className="gh";btn.type="button";btn.id="musicBtn";
+  var audio=new Audio("media/celestial.mp3");audio.loop=true;audio.preload="none";audio.volume=.55;
+  var on=true;try{on=localStorage.getItem(KEY)!=="off"}catch(e){}
+  function label(){btn.textContent="配樂："+(on?"開":"關");btn.setAttribute("aria-pressed",on?"true":"false")}
+  function play(){if(on)audio.play().catch(function(){})}
+  label();
+  var tools=document.querySelector(".page-tools");if(tools)tools.appendChild(btn);
+  document.addEventListener("pointerdown",function once(){document.removeEventListener("pointerdown",once);play()});
+  btn.addEventListener("click",function(ev){ev.stopPropagation();on=!on;try{localStorage.setItem(KEY,on?"on":"off")}catch(e){}label();if(on)play();else audio.pause()});
+})();
+</script>
 </body>
 </html>

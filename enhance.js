@@ -68,10 +68,10 @@
     ['map', '地圖', 'assets/bgm/map.mp3'],
     ['battle', '戰鬥', 'assets/bgm/battle.mp3'],
   ];
-  const DEFAULT = { gacha: 'opening', land: 'map', generals: 'title', zodiac: 'map', tarot: 'opening' };
+  const DEFAULT = { gacha: 'opening', land: 'map', generals: 'title' };
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('enhBgm') || '{}'); } catch (e) {}
-  let auto = saved.auto !== false; // 預設自動：依頁面選曲（登用=出陣吟唱、組隊=地圖、武將=標題、星座=地圖、塔羅=出陣吟唱）
+  let auto = saved.auto !== false; // 預設自動：依頁面選曲（登用=出陣吟唱、組隊=地圖、武將=標題）
   let idx = Math.max(0, TRACKS.findIndex(t => t[0] === ((auto ? DEFAULT[page] : saved.track) || DEFAULT[page] || 'title')));
   let vol = typeof saved.vol === 'number' ? saved.vol : .55;
   let playing = false, fadeTimer = null;
