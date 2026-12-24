@@ -438,7 +438,8 @@ export function battle(A,B,R=Math.random){
   for(const t of T)for(const g of t.gens){
     g.b={...g.st};g.led=[];g.fx={};g.prep=null;g.start=g.troops;
     g.bx=g.tr?{...(g.bg?.fx||{}),...Object.fromEntries(Object.entries(g.tr).map(([k,v])=>[k,(g.bg?.fx?.[k]||0)+v]))}:(g.bg?.fx||{});g.q=g.bg?.q||null;if(g.q&&QINIT[g.q])g.bx={...g.bx},QINIT[g.q](g);g.tm=(g.trTm||[]).map(x=>({why:'特性',...x}));g.tc=g.tcIn||{};g.nu=0;g.bs={};g.share=null;g.dmgIn=0;g.dmgR0=0;g.dmgPrev=0;g.phxU=0;g.rokouD=0;g.akaD=0;g.shoD=0;g.haoL=0;g.hoR=0;g.thR=0;g.g1=0;g.maoD=0;g.dr=0;g.hoN=0;g.setD=0;g.ssU=0;g.danD=0;g.kamD=0;g.kikD=0;g.dots=[];g.cnt={反討之計:3,明鏡:2};g.lj=0;g.noPrepR=0;g.first=0;g.sealR=0;g.sealSt=0;g.sealSet=null;g.wnd=0;g.tn=null;g.sb=[];g.sh=0;g.cb=0;g.imm=0;g.jogeU=0;g.senN=0;g.shuR=0;g.msN=0;
-    if(g.tc.lj)g.lj=Math.max(g.lj||0,g.tc.lj);for(const k in g.tc.stAdd||{})AD(g,k,g.tc.stAdd[k],'特性');
+    if(g.tc.lj)g.lj=Math.max(g.lj||0,g.tc.lj);if(g.tc.ekLj)g.lj=(g.lj||0)+g.tc.ekLj;if(g.tc.ekLfv)g.lfv=(g.lfv||0)+g.tc.ekLfv;   // 英傑主義（slg/eiketsu.js）：遠謀＝攻心、剛膽＝離反（常駐）
+   for(const k in g.tc.stAdd||{})AD(g,k,g.tc.stAdd[k],'特性');
     g.wen=g.skills.find(s=>s.fx?.open?.t==='bunbu')?.fx.open||null;g.wc=[0,0];g.go=g.skills.find(s=>s.fx?.open?.t==='gokihata')?.fx.open||null;
     for(const s of g.skills)if(s.self&&s.modeled==='text')for(const k of s.self.ks)AD(g,k,s.self.v,s.name);
     if(g.bx.spd)AD(g,'速度',g.bx.spd,'兵學');

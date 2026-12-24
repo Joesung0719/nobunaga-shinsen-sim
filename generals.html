@@ -153,6 +153,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.72)}
 
 <script type="module">
 import{DIRS,TREES,RULE,capOf,dirOf,BASE_TEXT}from'./slg/bingaku.js?v=11';
+import{EK,RULE as EK_RULE,GRADE_COL,nodesOf as ekNodes,has as ekHas}from'./slg/eiketsu.js?v=1';
 import{armTraits,bossText}from'./slg/rules.js?v=2';
 const [D,CARDS,EXTRA,PROF]=await Promise.all([fetch('land.json',{cache:'no-cache'}).then(r=>r.json()),fetch('data.json',{cache:'no-cache'}).then(r=>r.json()),fetch('generals_extra.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>({})),fetch('profiles.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>null)]);
 const $=id=>document.getElementById(id);
@@ -293,6 +294,21 @@ function bingakuBox(g){
   return box;
 }
 
+// ---- 英傑主義 (slg/eiketsu.js：2026-12-23 上線的 S1 金將強化，和模擬器共用) ----
+function eiketsuBox(n){
+  if(!ekHas(n))return null;
+  const ns=ekNodes(n),order={天命:0,宏圖:1,志:2,願:3};
+  return el('div',{},el('h4',{},`英傑主義・${EK[n].th||'?'}`),
+    el('ul',{class:'bg-rule',html:
+      `<li>每位武將 10 個主義，分 <b style="color:${GRADE_COL.天命}">天命</b>／<b style="color:${GRADE_COL.宏圖}">宏圖</b>／<b style="color:${GRADE_COL.志}">志</b>／<b style="color:${GRADE_COL.願}">願</b>（有些武將沒有宏圖）。</li>`+
+      `<li>同時只能裝備 <b>1 個</b>，武將 <b>Lv${EK_RULE.lv}</b> 起生效；更換後冷卻 ${EK_RULE.cooldownDays} 天。</li>`+
+      `<li>累計解鎖 2／4／6／9 個主義，各得 1／1／1／2 點自由屬性點（共 5 點）。主義靠「主義探尋」（消耗主義狀）取得。</li>`+
+      `<li>模擬器（打地組隊頁）可選裝備的主義；標「模擬」的會算進戰鬥，「只顯示」的條件型效果還沒接進引擎。</li>`}),
+    el('div',{class:'traits'},...ns.slice().sort((a,b)=>order[a.g]-order[b.g]).map(x=>el('div',{class:'trait'},
+      el('span',{class:'red',style:`color:${GRADE_COL[x.g]}`},x.g),el('b',{},x.n),el('p',{},x.t),
+      el('p',{class:'unk',style:'font-size:.7rem'},x.fx?(x.fx.part?`模擬（部分：${x.fx.part}）`:'模擬'):'只顯示（未模擬）')))));
+}
+
 // ---- general sheet ----
 const dlg=$('sheet');
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
@@ -360,12 +376,13 @@ function openGeneral(n,js){
     el('div',{class:'sh-top'},close,
       el('div',{class:`sh-pic r${g.r}`},g.img!=null?el('img',{src:artSrc(g.img),alt:n}):n[0]),
       el('div',{},el('h2',{class:'sh-name'},js?n+'・時勢':n),
-        el('div',{class:'badges'},el('span',{class:'badge gold'},`${g.r}★`),el('span',{class:'badge'},`Cost ${g.c??'?'}`),g.f?el('span',{class:'badge'},g.f):null,js?el('span',{class:'badge gold'},'時勢武英・'+D.jisei.season):x?.season?el('span',{class:'badge'},x.season):null,x?.pre?el('span',{class:'badge gold',title:D.preview?.note||''},'預告・以上線為準'):null,D.preview?.gens?.[n]?.house?el('span',{class:'badge'},D.preview.gens[n].house):null,armStr(n)?el('span',{class:'badge'},`兵種 ${armStr(n)}`):null,...tagsOf(n).map(t=>el('span',{class:'badge'},t))),
+        el('div',{class:'badges'},el('span',{class:'badge gold'},`${g.r}★`),el('span',{class:'badge'},`Cost ${g.c??'?'}`),g.f?el('span',{class:'badge'},g.f):null,js?el('span',{class:'badge gold'},'時勢武英・'+D.jisei.season):x?.season?el('span',{class:'badge'},x.season):null,x?.pre?el('span',{class:'badge gold',title:D.preview?.note||''},'預告・以上線為準'):null,D.preview?.gens?.[n]?.house?el('span',{class:'badge'},D.preview.gens[n].house):null,armStr(n)?el('span',{class:'badge'},`兵種 ${armStr(n)}`):null,ekHas(n)?el('span',{class:'badge gold'},'英傑主義'):null,...tagsOf(n).map(t=>el('span',{class:'badge'},t))),
         x?el('div',{class:'lvsw'},'等級',lvIn,lvB):null,bars)),
     el('div',{class:'sh-body'},
       js?jiseiBox(n):null,
       previewBox(n),
       el('div',{},el('h4',{},'特性'),traits),
+      eiketsuBox(n),
       el('div',{},el('h4',{},'固有戰法'),inn?skillCard(inn,{withHolders:false}):el('p',{class:'note'},'尚未收集')),
       el('div',{},el('h4',{},'傳授戰法'),teach?skillCard(teach):el('p',{class:'note'},'尚未收集')),
       profileBox(n),
