@@ -496,13 +496,13 @@ input[type=range]{accent-color:var(--gold)}
 
 <script type="module">
 import {TREES,DIRS,RULE,capOf,dirOf,hasTree,cleanSel,pointsUsed,summary as bgSummary,compile as bgCompile,BASE_TEXT} from './slg/bingaku.js?v=11';
-import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=76';
-import {EK,RULE as EK_RULE,GRADE_COL,ptsOf as ekPts,nodesOf as ekNodes,compile as ekCompile,has as ekHas} from './slg/eiketsu.js?v=1';
+import {traitsAtRed,battle,statsAt,fullRedStats,bestArm,traitBattle,MAX_SKILL_LV,DEFAULT_SKILL_LV,K} from './slg/engine.js?v=77';
+import {EK,RULE as EK_RULE,GRADE_COL,ptsOf as ekPts,nodesOf as ekNodes,compile as ekCompile,has as ekHas} from './slg/eiketsu.js?v=2';
 import {rollGear,gearBonus,GEAR_OPTIONS,traitStatus} from './slg/equipment.js?v=4';
-import {makeKit} from './slg/teamlib.js?v=15';
+import {makeKit} from './slg/teamlib.js?v=16';
 import {traitFx as traitFxR,armLevel as armLevelR,facsOf as facsOfR,coopPct,FAC_FULL,bossText} from './slg/rules.js?v=2';
-import {adviseBingaku,advisePoints,armReason} from './slg/advisor.js?v=5';
-import {makeAI,aiSearch as aiSearchCore,makePool,allowedArms,armTraits} from './slg/aisearch.js?v=4';
+import {adviseBingaku,advisePoints,armReason} from './slg/advisor.js?v=6';
+import {makeAI,aiSearch as aiSearchCore,makePool,allowedArms,armTraits} from './slg/aisearch.js?v=5';
 const D=await (await fetch('land.json',{cache:'no-cache'})).json();
 const artSrc=i=>typeof i==='number'?`img/c${String(i).padStart(3,'0')}.webp`:`img/${i}.webp?v=s3b`;
 const LV=Object.keys(D.levels).map(Number).sort((a,b)=>a-b);
@@ -1237,7 +1237,8 @@ const traitsOf=n=>D.stats?.[n]?.traits||[];
 const activeTraits=m=>traitsOf(m.n).filter((_,i)=>(m.red||0)>=RED_AT[i]);
 function armLevel(){   // 兵種等級：slg/rules.js armLevel（引擎同一份，每個特性只算一次）
   const f=S.my.fac,r=armLevelR(D,S.my.gens.map(m=>m.n),S.my.arm,Object.fromEntries(S.my.gens.map(m=>[m.n,m.red||0])),f.arm);
-  return{lv:f.armLv??r.lv,auto:r.lv,manual:f.armLv!=null,raw:r.raw,cap:r.cap,camp:r.camp,tr:r.tr};
+  const cap=r.cap+(S.my.gens.some(m=>m.n==='織田信長'&&m.ek?.on==='革新者'&&lvOf(m)>=EK_RULE.lv)?1:0),lv=Math.min(cap,r.raw);   // 英傑主義【革新者】（織田信長）：所屬部隊兵種等級上限 +1
+  return{lv:f.armLv??lv,auto:lv,manual:f.armLv!=null,raw:r.raw,cap,camp:r.camp,tr:r.tr};
 }
 function ownPct(m){const o={};for(const tr of activeTraits(m)){const x=traitFx(tr,m.n);if(x.stat)o[x.stat]=(o[x.stat]||0)+x.pct}
   const i=S.my.gens.indexOf(m),e=i<0?null:ekTeam()[i];if(e)for(const k in e.st)o[k]=(o[k]||0)+e.st[k];   // 英傑主義的屬性 %（自身＋全隊）
@@ -1472,7 +1473,7 @@ function eiketsuPanel(m){
   box.append(el('div',{class:'bglist'},...nodes.map(x=>{const on=x.n===e.on;
     const b=el('button',{class:'bgrow'+(on?' on':''),type:'button','aria-pressed':String(on)},
       el('span',{class:'hd2'},el('b',{style:`color:${GRADE_COL[x.g]}`},`【${x.g}】${x.n}`),on?el('span',{class:'pt'},'裝備中'):el('span',{class:'pt'},x.fx?(x.fx.part?'部分模擬':'模擬'):'只顯示')),
-      el('p',{},x.t),x.fx?.part?el('p',{class:'g2'},`（${x.fx.part}）`):null);
+      el('p',{},x.t),x.fx?.part?el('p',{class:'g2'},`（${x.fx.part}）`):x.why?el('p',{class:'g2'},`（無法模擬：${x.why}）`):null);
     b.onclick=()=>set({on:on?null:x.n});return b})));
   box.append(el('small',{class:'note'},'同時只能裝備 1 個（更換後冷卻 5 天）；武將 Lv40 起生效。「受 X 影響」的效果取說明上的基礎值。'));
   return box;
@@ -1671,7 +1672,8 @@ const lvlOf=(m,n)=>m.sl?.[n]??S.skLv;
 function buildMine(my){   // 用組隊頁的最終屬性（配點、設施、特性）、兵學、各招戰法等級
   const calc=calcOf(my),names=my.gens.map(m=>m.n),red=Object.fromEntries(my.gens.map(m=>[m.n,m.red||0])),tb=traitBattle(D,names,red),ek=ekTeam(my);
   const mg=(a,b)=>{const o={...a};for(const k in b)o[k]=Math.round(((o[k]||0)+b[k])*100)/100;return o};   // 特性＋英傑主義
-  return{name:names[0]+'隊',side:0,arm:my.arm,study:my.study??5,terrain:'平',morale:my.morale??100,gens:my.gens.map((m,i)=>({n:m.n,lv:lvOf(m),tr:mg(tb[i].tr,ek[i].tr),trTm:[...tb[i].tm,...ek[i].tm],tcIn:{...tb[i].tc,...ek[i].tc},f:D.stats?.[m.n]?.f,
+  const armLv=(()=>{const old=S.my;S.my=my;try{return armLevel().lv}finally{S.my=old}})();   // 引擎用：英傑主義【革新者】看兵種等級
+  return{name:names[0]+'隊',side:0,arm:my.arm,armLv,study:my.study??5,terrain:'平',morale:my.morale??100,gens:my.gens.map((m,i)=>({n:m.n,lv:lvOf(m),tr:mg(tb[i].tr,ek[i].tr),trTm:[...tb[i].tm,...ek[i].tm],tcIn:{...tb[i].tc,...ek[i].tc},f:D.stats?.[m.n]?.f,
     st:calc[i]||fullRedStats(D,m.n,names,my.arm,lvOf(m),red,my.fac),gear:m.gear?gearBonus(m.gear,m.n):null,kaho:m.gear?gearBonus(m.gear.filter(x=>x.slot==='家寶'),m.n):null,gearN:m.gear?m.gear.filter(x=>x.trait?.n).length:0,chr:(c=>c?c[0]+c[1]*(lvOf(m)-1):80)(D.stats?.[m.n]?.st?.魅力)+(m.gear||[]).reduce((a,x)=>a+(x.attrs?.魅力||0),0),troops:m.t,max:m.t,
     skills:[innateOf(m.n),...m.s].filter(Boolean).map(n=>KIT.ps(n,lvlOf(m,n))),ss:m.ss,bg:lvOf(m)<20?null:bgCompile(m.bg,ROSTER.get(m.n)?.r,m.red||0,m.n)}))};   // 兵學 Lv20 才開
 }
@@ -1844,7 +1846,7 @@ async function aiSearch(locked,redv,say){
   const popular={};const bump=n=>{popular[n]=(popular[n]||0)+1};
   for(const t of OFFICIAL||[])for(const g of t.gens||[])bump(g.n);for(const k of['0','5'])for(const t of RANK?.[k]||[])t.team.forEach(bump);for(const t of RT?.teams||[])t.n.forEach(bump);
   const local=makeAI(D,KIT,{rOf,fac,banditSk:BANDIT_SK});
-  const wp=makePool(new URL('./slg/aiworker.js?v=4',location.href),{target,red:redv,fac,rmap,banditSk:BANDIT_SK,levels:{[BANDIT]:D.levels[BANDIT]}},{fallback:j=>local.evalJob(j,target,redv)});
+  const wp=makePool(new URL('./slg/aiworker.js?v=5',location.href),{target,red:redv,fac,rmap,banditSk:BANDIT_SK,levels:{[BANDIT]:D.levels[BANDIT]}},{fallback:j=>local.evalJob(j,target,redv)});
   try{
     const budget=Math.max(1500,Math.min(3600,wp.n*550));
     const r=await aiSearchCore({D,KIT,pool,locked,cap,costOf,run:wp.run,say,popular,budget});
