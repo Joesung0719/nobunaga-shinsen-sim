@@ -153,7 +153,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.72)}
 
 <script type="module">
 import{DIRS,TREES,RULE,capOf,dirOf,BASE_TEXT}from'./slg/bingaku.js?v=11';
-import{EK,RULE as EK_RULE,GRADE_COL,nodesOf as ekNodes,has as ekHas}from'./slg/eiketsu.js?v=1';
+import{EK,RULE as EK_RULE,GRADE_COL,nodesOf as ekNodes,has as ekHas}from'./slg/eiketsu.js?v=2';
 import{armTraits,bossText}from'./slg/rules.js?v=2';
 const [D,CARDS,EXTRA,PROF]=await Promise.all([fetch('land.json',{cache:'no-cache'}).then(r=>r.json()),fetch('data.json',{cache:'no-cache'}).then(r=>r.json()),fetch('generals_extra.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>({})),fetch('profiles.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>null)]);
 const $=id=>document.getElementById(id);
@@ -306,7 +306,7 @@ function eiketsuBox(n){
       `<li>模擬器（打地組隊頁）可選裝備的主義；標「模擬」的會算進戰鬥，「只顯示」的條件型效果還沒接進引擎。</li>`}),
     el('div',{class:'traits'},...ns.slice().sort((a,b)=>order[a.g]-order[b.g]).map(x=>el('div',{class:'trait'},
       el('span',{class:'red',style:`color:${GRADE_COL[x.g]}`},x.g),el('b',{},x.n),el('p',{},x.t),
-      el('p',{class:'unk',style:'font-size:.7rem'},x.fx?(x.fx.part?`模擬（部分：${x.fx.part}）`:'模擬'):'只顯示（未模擬）')))));
+      el('p',{class:'unk',style:'font-size:.7rem'},x.fx?(x.fx.part?`模擬（部分：${x.fx.part}）`:'模擬'):x.why?`無法模擬：${x.why}`:'只顯示（未模擬）')))));
 }
 
 // ---- general sheet ----
