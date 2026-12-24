@@ -430,6 +430,8 @@ export function battle(A,B,R=Math.random){
   const T=[A,B],log=[];
   let round=0,res='D';
   // 英傑主義條件型效果的持有者（下方 EKX 表；沒有人裝備時整段不跑）
+  const SAIKA=new Set(['本願寺顯如','鈴木佐大夫','杉浦玄任','本願寺教如','鈴木重朝']);   // 雜賀本願寺標籤（generals_extra.json 傳記標籤，已收的 5 位）
+  const ikkiOn=d=>!!d.ikki&&(round<d.ikki.until||(round===d.ikki.until&&d.ikki.src.actR!==round));   // 一揆狀態（一切皆空）
   const EKO=[];const ekF=(ev,c)=>{let s=0;for(const w of EKO){const h=EKX[w.n],f=h?.[ev];if(!f||(w.g.troops<=0&&!h.dead))continue;const r=f(w,c);if(typeof r==='number')s+=r}return s};
   // per-battle state: stat buffs, statuses, prepared skills, 兵學 values (fx) and timed 兵學 effects (tm)
   for(const t of T){for(const g of t.gens)if(g.sk0){g.skills=g.sk0;delete g.sk0}const g0=t.gens[0];if(g0?.skills?.[0]&&BOSSFX[g0.skills[0].name]&&!g0.noBoss){g0.sk0=g0.skills;g0.skills=[bossSkill(g0.skills[0]),...g0.skills.slice(1)]}
@@ -877,12 +879,12 @@ export function battle(A,B,R=Math.random){
   function healTo(t,j,g,rate,sk,fix){
     const m=t.gens[j];if(!m||m.troops<=0||m.noHeal>=round)return null;   // 禁療（五龍城忠弓）
     let raw=healAmt(g,rate,sk,fix)*(1+M(g,'heal')/100)*(1+M(m,'healIn')/100);if(m.ekS?.o.n==='肥後之虎'&&R()*100<M(m,'crit'))raw*=K.crit+(M(m,'critDmg')+M(m,'critD'))/100;   // 肥後之虎（英傑主義）：受治療時以會心率機率、照會心傷害倍率提高
-    const v=Math.round(Math.max(0,Math.min(m.max-m.troops,raw,K.dmgModel==='sz'?(m.wnd||0):Infinity)));   // 新模型：最多救回負傷兵
+    let v=Math.round(Math.max(0,Math.min(m.max-m.troops,raw,K.dmgModel==='sz'?(m.wnd||0):Infinity)));   // 新模型：最多救回負傷兵
     if(K.dmgModel==='sz')m.wnd=Math.max(0,(m.wnd||0)-v);
     const mainK=x=>['武勇','智略','統率'].reduce((a,k)=>x.b[k]>x.b[a]?k:a,'武勇');
     if(g.tc.shinjin&&raw-v>0&&R()<.5){const k=mainK(m);m.b[k]+=15;m.sb.push({k,v:15,until:round})}   // 深諳人心：溢出治療
     if(g.tc.teashi&&m!==g&&g.thR!==round){g.thR=round;const x=Math.round(m.b[mainK(m)]*.12*10)/10;g.b.統率+=x;g.sb.push({k:'統率',v:x,until:round})}   // 手足之愛
-    if(EKO.length)ekF('heal',{h:g,t,j,m,raw,v});   // 英傑主義：攻守異形（溢出）、鬼柴田
+    if(EKO.length){const tk=Math.min(v,Math.round(ekF('heal',{h:g,t,j,m,raw,v})));if(tk>0){v-=tk;if(K.dmgModel==='sz')m.wnd+=tk}}   // 英傑主義：攻守異形（溢出）、鬼柴田；淨導回傳被奪走的治療量   // 英傑主義：攻守異形（溢出）、鬼柴田
     if(v<=0)return null;m.troops+=v;
     if(g.q==='鼓舞奮迅'&&m!==g)timed(m,'dmg',4,1);   // 兵學奇 鼓舞奮迅：戰法治療友軍時，使其造成傷害 +4%，1 回合
     if(g.tc.hao&&m===g){const e2=T[1-T.indexOf(t)],tj=pickN(aliveIdx(e2),1,R)[0];if(tj!=null){const cap=Math.round(g.max*.1)-(g.haoL||0),ls=Math.max(0,Math.min(Math.round(v*.1),cap,e2.gens[tj].troops-1));g.haoL=(g.haoL||0)+ls;e2.gens[tj].troops-=ls;if(ls>0)aux('霸王',t.side,j,{side:e2.side,i:tj,v:ls,left:e2.gens[tj].troops,dtype:'流失'})}}   // 霸王：恢復兵力時敵軍單體兵力流失
@@ -1084,7 +1086,12 @@ export function battle(A,B,R=Math.random){
       if(!ix.on){if(round<2)return;ix.p=ix.p==null?.3:ix.p+.4;if(R()<ix.p)ix.on=true;else return}
       if(R()<.85){const tg=[];g.tm.push({k:'pierce',v:100,until:round});const mt=g.tm[g.tm.length-1];
         for(const j of pickN(aliveIdx(e),2+Math.floor(R()*2),R))tg.push(hit(t,ti,i,e,j,o.v,'auto','被動'));
-        g.tm.splice(g.tm.indexOf(mt),1);evS(t,i,'一切皆空','被動',tg)}},
+        g.tm.splice(g.tm.indexOf(mt),1);
+        // 一揆狀態（持續 1 回合，到顯如下回合行動前）：英傑主義【淨導】看這個狀態；傷害量 12.5→25% 化為治療，由我軍雜賀本願寺武將平分（2026-12-24 補）
+        let dmg=0;for(const h of tg)if(h&&h.v>0){dmg+=h.v;const d=e.gens[h.i];d.ikki={until:round+1,src:g};h.status=h.status?h.status+'、一揆':'一揆'}
+        const sk=g.skills.find(s=>s.fx?.open===o),ms=aliveIdx(t).filter(j=>j===i||SAIKA.has(t.gens[j].n)),tot=dmg*hiAt(sk,12.5,25)/100;
+        for(const j of ms){const m=t.gens[j],hv=Math.round(Math.max(0,Math.min(m.max-m.troops,tot/ms.length,K.dmgModel==='sz'?(m.wnd||0):Infinity)));if(hv>0){m.troops+=hv;if(K.dmgModel==='sz')m.wnd=Math.max(0,(m.wnd||0)-hv);tg.push({side:t.side,i:j,heal:hv,left:m.troops,q:++SEQ})}}
+        evS(t,i,'一切皆空','被動',tg)}},
   };
   // 敵方主動戰法發動前：百萬一心有機率阻止並反傷
   const mblock=(t,ti,i)=>{const e=T[1-ti];
@@ -1200,6 +1207,8 @@ export function battle(A,B,R=Math.random){
       else{const ks=purgeN(w.t,0,w.v[2]);if(ks.length)aux(w.n,w.t.side,w.i,{side:w.t.side,i:0,status:'淨化 '+ks.join('、')},'英傑主義')}w.S.busy=0}},
     一藝熟達:{atk:(w,c)=>{if(c.t!==w.t)return;const k='a'+c.i;w.S.m[k]=(w.S.m[k]||0)+1;if(w.S.m[k]%w.v[0]===0)ekTm(c.a,'dmgAtk',w.v[1],99,`英傑主義【${w.n}】`,w.v[2])}},
     土佐能人:{post:(w,c)=>{if(c.t!==w.t||c.a.cb!==round||c.sw>=w.v[0]||c.sealed||w.S.m['u'+c.i]||R()*100>=w.v[1])return;w.S.m['u'+c.i]=1;const al=aliveIdx(w.e);if(!al.length)return;const tn=c.a.tn&&c.a.tn.until>=round&&w.e.gens[c.a.tn.to]?.troops>0?c.a.tn.to:al[Math.floor(R()*al.length)];const h=hit(w.t,w.ti,c.i,w.e,tn,1,c.a.atkS?'謀略':'兵刃','atk');if(h)ev({type:'atk',side:w.t.side,i:c.i,tg:[h],combo:true,src:w.n})}},
+    出世頭:{open:(w)=>{for(const k of['統率','智略'])AD(w.g,k,w.v[3],`英傑主義【${w.n}】（溢出經驗加點取上限）`)}},   // Joe 2026-12-24：直接給最高
+    淨導:{heal:(w,c)=>{if(c.t!==w.e||c.v<=0||!ikkiOn(c.m)||R()*100>=w.v[0])return 0;const a=Math.round(c.v*w.v[1]/100);if(a<=0)return 0;const hv=Math.max(0,Math.min(w.g.max-w.g.troops,a));if(hv>0)w.g.troops+=hv;aux(w.n,w.t.side,w.i,{side:w.t.side,i:w.i,heal:hv,left:w.g.troops,status:`奪取 ${c.m.n} 的治療 ${a}`,q:++SEQ},'英傑主義');return a}},   // 一揆狀態的敵軍受治療 → 奪取治療量
     鬼柴田:{heal:(w,c)=>{if(c.m===w.g&&c.v>0)ekOni(w)},purge:(w,c)=>{if(c.m===w.g)ekOni(w)}},
     蝮之懷劍:{open:(w)=>{const a=w.t.gens[0],b=w.e.gens[0];if(!a||!b)return;let hi=0,lo=0;for(const k of ST4){if(a.b[k]>b.b[k])hi++;else if(a.b[k]<b.b[k])lo++}if(hi)b.tm.push({k:'expose',v:w.v[1]*hi,until:99,why:`英傑主義【${w.n}】（${a.n}${hi} 項較高）`});if(lo)a.tm.push({k:'taken',v:w.v[3]*lo,until:99,why:`英傑主義【${w.n}】（${lo} 項較低）`})}},
     秀外慧中:{pre:(w,c)=>{if(!own(w,c))return;w.g.ekSh=null;if(R()*100>=w.v[0])return;const j=pickN(aliveIdx(w.e),1,R)[0];if(j!=null){w.g.ekSh={tt:w.e,j,p:w.v[1]/100,until:round+1};evS(w.t,w.i,w.n,'英傑主義',[{side:w.e.side,i:j,status:`為${w.g.n}分擔 ${w.v[1]}% 傷害`}])}}},
@@ -1536,7 +1545,7 @@ export function battle(A,B,R=Math.random){
   }
   if(round>K.rounds)round=K.rounds;
   while(pend.length){const x=pend.shift();log.push(x);note(x)}reconcile();
-  for(const t of T)for(const g of t.gens){for(const k of['b','fx','prep','bx','q','tm','dots','stBuffs','purged','cnt','lj','first','calmR','grR','sealR','tn','sb','sh','cb','imm','wen','wc','go','pl','ix','lfv','lfT','actR','nw','ksei','nt','ctr','cover','jam','mark','rest','muto','innR','hitBy','cr','k3','baba','rwp','rwu','noPrepR','cz','jogeU','senN','shuR','msN','genEv','cdm','noConf','dong','shc','lh','hz','hzQ','hck','q72','merc','mercU','atkS','amayo','curSk','sealSt','sealSet','wnd','noHeal','rwd','sure','ekS','ekRz','ekSh','ekKm'])delete g[k]}
+  for(const t of T)for(const g of t.gens){for(const k of['b','fx','prep','bx','q','tm','dots','stBuffs','purged','cnt','lj','first','calmR','grR','sealR','tn','sb','sh','cb','imm','wen','wc','go','pl','ix','lfv','lfT','actR','nw','ksei','nt','ctr','cover','jam','mark','rest','muto','innR','hitBy','cr','k3','baba','rwp','rwu','noPrepR','cz','jogeU','senN','shuR','msN','genEv','cdm','noConf','dong','shc','lh','hz','hzQ','hck','q72','merc','mercU','atkS','amayo','curSk','sealSt','sealSet','wnd','noHeal','rwd','sure','ekS','ekRz','ekSh','ekKm','ikki'])delete g[k]}
   ev({type:'end',res});
   return{res,log,rounds:round};
 }
