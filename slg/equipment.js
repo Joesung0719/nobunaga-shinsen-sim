@@ -101,7 +101,7 @@ export function rollGear(R=Math.random,want={}){
 // 舊存檔的裝備只存了 n／v／fx，這裡用特技名補回 key 等欄位（特技表改過也能跟上）
 const ALL=Object.fromEntries([...Object.values(TRAITS).flat(),...Object.values(EXCL).flat()].map(t=>[t.n,t]));
 ALL.白瀨=ALL.白瀧;   // 舊存檔：先前誤記為「白瀨」
-export function gearBonus(items,who){
+export function gearBonus(items,who,sub=false){
   const st={武勇:0,智略:0,統率:0,速度:0},cav={},tm=[],gc={};
   const add=(o,k,v)=>{o[k]=(o[k]||0)+v};
   for(const it of items||[]){
@@ -117,7 +117,10 @@ export function gearBonus(items,who){
     else if(t.fx==='fangyuan'){st.統率+=v;st.速度-=Math.min(6,Math.max(2,v/3))}   // 方圓：統率 +3~15、速度 −2~6（速度扣多少用統率擲值換算）
   }
   for(const k in st)st[k]=Math.round(st[k]*10)/10;
-  return{st,cav,tm,gc};
+  const out={st,cav,tm,gc,names:(items||[]).map(it=>it.name)};
+  // 武器單獨的加成：武門棟梁（足利義輝）「徵收武器」時，戰鬥引擎把這部分扣掉
+  if(!sub){const w=(items||[]).filter(it=>it.slot==='武器');if(w.length)out.wpn=gearBonus(w,who,true)}
+  return out;
 }
 // 一行文字說明（給介面／除錯）
 export const GEAR_OPTIONS={attrs:SLOT_ATTR,names:NAMES,excl:Object.fromEntries(Object.entries(EXCL).map(([k,v])=>[k,v.map(t=>t.n)])),traits:Object.fromEntries(Object.entries(TRAITS).map(([k,v])=>[k,v.map(t=>t.n)]))};

@@ -356,3 +356,5 @@ json.dump(out, open(f'{repo}/land.json', 'w'), ensure_ascii=False, separators=('
 print('stats', len(stats), 'art', len(art), 'skillText', len(det['skills']))
 # 新賽季武將（預告＋已上線確認）不在上面的來源檔裡，重建後一定要再併回去，否則會整批消失（PR #155 就發生過）
 import subprocess; subprocess.run([sys.executable, f'{repo}/tools/add_preview.py', repo], check=True)
+# 新上線武將（遊戲內畫面收集，tools/new_generals.txt）同理也要併回去
+subprocess.run([sys.executable, f'{repo}/tools/add_new.py', repo], check=True)

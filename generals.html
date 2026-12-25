@@ -152,7 +152,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.72)}
 <dialog class="sheet" id="sheet"></dialog>
 
 <script type="module">
-import{DIRS,TREES,RULE,capOf,dirOf,BASE_TEXT}from'./slg/bingaku.js?v=11';
+import{DIRS,TREES,RULE,capOf,dirOf,BASE_TEXT}from'./slg/bingaku.js?v=12';
 import{EK,RULE as EK_RULE,GRADE_COL,nodesOf as ekNodes,has as ekHas}from'./slg/eiketsu.js?v=3';
 import{armTraits,bossText}from'./slg/rules.js?v=2';
 const [D,CARDS,EXTRA,PROF]=await Promise.all([fetch('land.json',{cache:'no-cache'}).then(r=>r.json()),fetch('data.json',{cache:'no-cache'}).then(r=>r.json()),fetch('generals_extra.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>({})),fetch('profiles.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>null)]);
