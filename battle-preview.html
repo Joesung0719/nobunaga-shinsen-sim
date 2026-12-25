@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>戰鬥模擬｜真戰</title>
+<style>
+:root{
+  --bg1:#aebfd2;--bg2:#d7e0ea;--panel:#eef1f5;--panel2:#e2e8ef;--ink:#2c3540;--muted:#6b7684;
+  --line:#b9c3cf;--gold:#c9a227;--gold2:#e8cf7a;--blue:#2f6fb2;--bluebg:#dcebf7;--red:#b23a2e;--redbg:#f6ded9;
+  --tab:#f4f1e6;--tabon:#3a6ea8;
+  --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:var(--sans);color:var(--ink);
+  background:linear-gradient(180deg,var(--bg1) 0,var(--bg2) 220px,#e8edf2 100%);min-height:100vh;
+  padding:14px max(12px,env(safe-area-inset-left)) 90px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-family:var(--serif);font-size:1.7rem;letter-spacing:.35em;margin:2px 0 10px;color:#24303d;text-shadow:0 1px 0 #ffffff88}
+h1 small{font-size:.72rem;letter-spacing:.1em;color:var(--muted);font-family:var(--sans)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px #5a6b7d33;padding:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lbl{font-weight:700;color:#46525f}
+.note{color:var(--muted);font-size:.8rem;line-height:1.6}
+button{font:inherit;cursor:pointer}
+.tabbtn{background:var(--tab);border:1px solid #c8bfa4;border-bottom:none;border-radius:8px 8px 0 0;
+  padding:7px 20px;font-family:var(--serif);font-weight:700;letter-spacing:.15em;color:#5a5142}
+.tabbtn[aria-pressed="true"]{background:var(--tabon);color:#fff;border-color:var(--tabon)}
+.chip{background:#f7f9fb;border:1px solid var(--line);border-radius:999px;padding:4px 14px;color:#46525f}
+.chip[aria-pressed="true"]{background:var(--tabon);color:#fff;border-color:var(--tabon);font-weight:700}
+.btn{background:linear-gradient(180deg,#fdf6dd,#ecd9a0);border:1px solid #b99b45;border-radius:8px;
+  padding:8px 22px;font-family:var(--serif);font-weight:900;letter-spacing:.25em;color:#5c4a12;box-shadow:0 1px 3px #0002}
+.btn:active{transform:translateY(1px)}
+.btn.blue{background:linear-gradient(180deg,#5b93c9,#38679c);color:#fff;border-color:#2c5484}
+.btn.ghost{background:#f7f9fb;border-color:var(--line);color:#46525f;letter-spacing:.05em;font-family:var(--sans);font-weight:500;padding:6px 14px}
+select,input[type=text],input[type=number]{font:inherit;background:#fff;border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:var(--ink)}
+/* ---- 對峙區 ---- */
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start;margin-top:10px}
+.sidehd{display:flex;justify-content:space-between;align-items:center;padding:5px 10px;border-radius:6px;
+  font-family:var(--serif);font-weight:700;letter-spacing:.1em;margin-bottom:8px}
+.sidehd.me{background:#5a6b7d;color:#fff}
+.sidehd.en{background:#5a6b7d;color:#fff}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gcard{text-align:center;min-width:0}
+.role{font-family:var(--serif);font-weight:900;font-size:.85rem;letter-spacing:.3em;padding:1px 0;border-radius:4px;margin-bottom:3px}
+.role.boss{background:linear-gradient(180deg,#f3df9e,#d9ba55);color:#4d3d08;border:1px solid #b99b45}
+.role.sub{color:#5a6572}
+.portrait{position:relative;border:2px solid var(--gold);border-radius:8px;overflow:hidden;background:#8fa3b8;
+  aspect-ratio:3/4;cursor:pointer;box-shadow:0 2px 6px #0003;transition:transform .18s}
+.portrait img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.portrait .cost{position:absolute;top:3px;left:3px;background:#2f6fb2;color:#fff;font-weight:900;
+  width:22px;height:22px;line-height:22px;border-radius:50%;font-size:.8rem;border:1px solid #fff9}
+.portrait .nm{position:absolute;left:0;right:0;bottom:0;padding:14px 2px 3px;color:#fff;font-family:var(--serif);
+  font-weight:900;font-size:1rem;letter-spacing:.08em;text-shadow:0 1px 3px #000,0 0 6px #000;
+  background:linear-gradient(180deg,transparent,#000a)}
+.portrait .lvred{position:absolute;left:0;right:0;bottom:24px;color:#ffd9d2;font-size:.72rem;text-shadow:0 1px 2px #000}
+.portrait .rout{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  color:#ff5a3c;font-family:var(--serif);font-weight:900;font-size:1.3rem;letter-spacing:.3em;
+  background:#0006;text-shadow:0 1px 4px #000}
+.gcard.dead .portrait{filter:grayscale(.85) brightness(.75)}
+.gcard.lunge-r .portrait{transform:translateX(26px) scale(1.04)}
+.gcard.lunge-l .portrait{transform:translateX(-26px) scale(1.04)}
+.gcard.hit .portrait{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.troops{font-size:.85rem;margin:4px 0 2px;color:#3c4652}
+.bar{height:7px;background:#c3ccd6;border-radius:4px;overflow:hidden;border:1px solid #9fb0c0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#57b7c9,#2f8fa8);transition:width .35s}
+.bar.red i{background:linear-gradient(90deg,#d98a6a,#b23a2e)}
+.skrow{display:flex;align-items:center;gap:5px;background:#f6f1de;border:1px solid #d8cba2;border-radius:6px;
+  padding:3px 8px;margin-top:4px;font-size:.85rem;width:100%;text-align:left;color:#4a4230}
+.skrow .g{font-family:var(--serif);font-weight:900;font-style:italic;color:#a07d14}
+.skrow.auto{opacity:.75;border-style:dashed}
+.skrow .st{margin-left:auto;font-size:.72rem;color:var(--muted);white-space:nowrap}
+.skrow.plain{cursor:default}
+.adv{margin-top:5px;font-size:.78rem;color:var(--muted)}
+.adv summary{cursor:pointer}
+.adv .grid{display:grid;grid-template-columns:auto 1fr;gap:4px 6px;align-items:center;margin-top:5px;text-align:left}
+.adv select,.adv input{width:100%;padding:2px 5px;font-size:.82rem}
+.center{text-align:center;padding-top:56px;min-width:150px}
+.bigword{font-family:var(--serif);font-weight:900;font-size:3rem;letter-spacing:.18em;line-height:1.15}
+.bigword.win{color:#b8860b;text-shadow:0 2px 0 #fff3c4,0 3px 8px #b8860b66}
+.bigword.lose{color:#b23a2e;text-shadow:0 2px 0 #ffd9d2}
+.bigword.draw{color:#3a8fa8;text-shadow:0 2px 0 #d8f2f8}
+.bigword.rate{font-size:2.2rem;color:#2f6fb2}
+.vsbar{display:flex;height:14px;border-radius:7px;overflow:hidden;border:1px solid var(--line);margin:8px auto;max-width:190px;font-size:.68rem;color:#fff}
+.vsbar div{display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;white-space:nowrap}
+.vw{background:#3a8f5f}.vd{background:#8fa3b8}.vl{background:#b23a2e}
+#fightBtn{font-size:1.25rem;padding:12px 42px;margin-top:10px}
+/* ---- 頂部兵力條（戰報） ---- */
+.topbar{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-bottom:10px}
+.tb-side{padding:7px 12px;border-radius:8px;font-size:.92rem}
+.tb-side.me{background:var(--bluebg);border:1px solid #a9c8e4}
+.tb-side.en{background:var(--redbg);border:1px solid #e0b3ab;text-align:right}
+.tb-side .bar{margin-top:4px}
+.badge{font-family:var(--serif);font-weight:900;font-size:1.6rem;letter-spacing:.2em;padding:6px 18px;border-radius:50%;
+  background:radial-gradient(circle at 50% 35%,#f6e3a1,#c9a227);color:#5c4a12;border:2px solid #a07d14;box-shadow:0 2px 8px #0003}
+.badge.lose{background:radial-gradient(circle at 50% 35%,#f3c1b8,#b23a2e);color:#fff;border-color:#7e271c}
+.badge.draw{background:radial-gradient(circle at 50% 35%,#cdeef5,#3a8fa8);color:#fff;border-color:#276b7f}
+/* ---- 戰報分頁 ---- */
+.reptabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.scrollx{overflow-x:auto}
+table.stat{border-collapse:collapse;width:100%;min-width:640px;background:#f7f9fb}
+table.stat th,table.stat td{border:1px solid var(--line);padding:7px 6px;text-align:center;font-size:.92rem}
+table.stat th{background:#dbe4ee;font-family:var(--serif)}
+table.stat td.mid{background:#e8edf2;font-weight:700;color:#46525f;white-space:nowrap}
+.c-blue{color:#2f6fb2;font-weight:700}.c-green{color:#2e8f57;font-weight:700}.c-red{color:#b23a2e;font-weight:700}
+.chartbox{background:#f7f9fb;border:1px solid var(--line);border-radius:8px;padding:8px}
+.chartbox svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.legend button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 12px;font-size:.82rem}
+.legend button.off{opacity:.35}
+.roundtabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.logline{padding:5px 10px;border-bottom:1px solid #dde4ec;font-size:.92rem;line-height:1.55;background:#fbfcfe}
+.logline.me{border-left:4px solid var(--blue)}
+.logline.en{border-left:4px solid var(--red)}
+.logline .who-me{color:var(--blue);font-weight:700}
+.logline .who-en{color:var(--red);font-weight:700}
+.logline .dmg{color:#b23a2e;font-weight:700}
+.logline .heal{color:#2e8f57;font-weight:700}
+.logline .sk{font-family:var(--serif);font-weight:900;color:#7a5c08}
+/* ---- 動畫 ---- */
+#animBanner{text-align:center;font-family:var(--serif);font-weight:900;font-size:1.5rem;letter-spacing:.25em;
+  color:#7a5c08;min-height:2.2rem;text-shadow:0 1px 0 #fff}
+.dmgnum{position:absolute;font-weight:900;font-size:1.35rem;color:#e03a1e;text-shadow:0 1px 2px #fff,0 0 6px #fff;
+  animation:floatup 1s forwards;pointer-events:none;z-index:5}
+.dmgnum.heal{color:#1e9e57}.dmgnum.crit{font-size:1.8rem;color:#ff7a00}
+@keyframes floatup{to{transform:translateY(-46px);opacity:0}}
+/* ---- 彈窗 ---- */
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);
+  width:min(680px,94vw);max-height:86vh;padding:14px}
+dialog::backdrop{background:#2c354088}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px;margin-top:10px;overflow-y:auto;max-height:58vh}
+.pickgrid button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 6px;text-align:left;font-size:.88rem}
+.pickgrid button:hover{border-color:var(--gold)}
+.pickgrid .sub{color:var(--muted);font-size:.72rem}
+.saved{display:flex;gap:6px;flex-wrap:wrap}
+.saved .item{display:flex;gap:2px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 12px;font-size:.85rem}
+.saved .item button{border:none;background:none;color:var(--blue);font-weight:700;padding:2px 6px}
+.saved .item .del{color:var(--red)}
+@media(max-width:900px){
+  .center{min-width:104px;padding-top:34px}.bigword{font-size:2rem}.bigword.rate{font-size:1.5rem}
+  .portrait .nm{font-size:.82rem}
+}
+@media(max-width:640px){
+  body{padding-bottom:110px}
+  .vs{grid-template-columns:1fr;gap:4px}
+  .center{padding:2px 0;order:2}
+  .side-en{order:3}
+  .cards{gap:5px}
+  .skrow{font-size:.72rem;padding:2px 5px}
+  .troops{font-size:.75rem}
+  #fightBar{position:fixed;left:0;right:0;bottom:0;background:#eef1f5ee;border-top:1px solid var(--line);
+    padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;justify-content:center;z-index:20}
+  #fightBtn{margin:0;flex:1}
+  .topbar{grid-template-columns:1fr;gap:5px}.badge{justify-self:center}
+  .tb-side.en{text-align:left}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>戰鬥模擬 <small>放上自己的隊伍，模擬打地或對戰玩家隊伍</small></h1>
+
+  <!-- 編隊 -->
+  <section id="setup">
+    <div class="row" role="tablist" aria-label="模式">
+      <button class="tabbtn" id="modeLand" type="button">打地</button>
+      <button class="tabbtn" id="modePvp" type="button">對戰玩家</button>
+    </div>
+    <div class="panel" style="border-radius:0 10px 10px 10px">
+      <div class="row" id="landCtl">
+        <span class="lbl">土地等級</span><span id="lvChips" class="row"></span>
+        <span class="lbl">守軍</span>
+        <select id="gkSel" aria-label="守軍隊伍"></select>
+        <span class="note" id="lvInfo"></span>
+      </div>
+      <div class="row" id="armCtl" style="margin-top:8px">
+        <span class="lbl">我方兵種</span><select id="myArm" aria-label="我方兵種"></select>
+        <span class="lbl" id="enArmLbl">敵方兵種</span><select id="enArm" aria-label="敵方兵種"></select>
+        <span class="note">點武將卡換人、點戰法格換戰法（留空＝依推薦自動配）；進階可調紅度／等級／兵量。</span>
+      </div>
+
+      <div class="vs">
+        <div>
+          <div class="sidehd me"><span>⚔ 進攻</span><span>我方</span></div>
+          <div class="cards" id="myCards"></div>
+        </div>
+        <div class="center">
+          <div class="bigword rate" id="rateWord">—</div>
+          <div class="note" id="rateNote">計算勝率中…</div>
+          <div class="vsbar" id="rateBar" hidden><div class="vw"></div><div class="vd"></div><div class="vl"></div></div>
+          <div id="fightBar"><button class="btn" id="fightBtn" type="button">開打</button></div>
+        </div>
+        <div class="side-en">
+          <div class="sidehd en"><span id="enTitle">守軍</span><span>🛡 防守</span></div>
+          <div class="cards" id="enCards"></div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px">
+        <span class="lbl">我的隊伍</span>
+        <input type="text" id="saveName" placeholder="隊伍名稱" size="12">
+        <button class="btn ghost" id="saveBtn" type="button">儲存</button>
+        <span class="saved" id="savedList"></span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost" id="exportBtn" type="button">匯出代碼</button>
+        <button class="btn ghost" id="importBtn" type="button">匯入代碼</button>
+        <input type="text" id="codeBox" placeholder="代碼貼這裡（跨裝置帶隊伍）" style="flex:1;min-width:180px">
+      </div>
+      <p class="note" style="margin:10px 0 0">屬性、戰法效果與勝率沿用組隊分析頁（land.html）同一套引擎與資料。簡化：不含配點、兵學、裝備細部調整，戰法固定滿級；守軍算法與 land.html 相同（0 紅、戰法等級依已知資料）。勝率為 30 場模擬估算，會有浮動。隊伍存在這台裝置的瀏覽器裡。</p>
+    </div>
+  </section>
+
+  <!-- 動畫 -->
+  <section id="anim" hidden>
+    <div class="panel">
+      <div id="animBanner"></div>
+      <div class="vs">
+        <div><div class="sidehd me"><span>⚔ 進攻</span><span>我方</span></div><div class="cards" id="animMy"></div></div>
+        <div class="center"><div class="bigword" id="animWord"></div><div class="note" id="animRound"></div></div>
+        <div class="side-en"><div class="sidehd en"><span id="animEnTitle">守軍</span><span>🛡 防守</span></div><div class="cards" id="animEn"></div></div>
+      </div>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        <button class="btn ghost" id="pauseBtn" type="button">暫停</button>
+        <button class="btn ghost" id="speedBtn" type="button">速度 1x</button>
+        <button class="btn blue" id="skipBtn" type="button">跳過看戰報</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 戰報 -->
+  <section id="report" hidden>
+    <div class="topbar">
+      <div class="tb-side me" id="tbMe"></div>
+      <div class="badge" id="resBadge">勝利</div>
+      <div class="tb-side en" id="tbEn"></div>
+    </div>
+    <div class="panel">
+      <div class="reptabs" id="repTabs">
+        <button class="tabbtn" data-tab="overview" type="button">總覽</button>
+        <button class="tabbtn" data-tab="stats" type="button">統計</button>
+        <button class="tabbtn" data-tab="charts" type="button">圖表</button>
+        <button class="tabbtn" data-tab="detail" type="button">詳情</button>
+        <span style="flex:1"></span>
+        <button class="btn ghost" id="againBtn" type="button">再戰一次</button>
+        <button class="btn ghost" id="nextBtn" type="button" hidden>連戰下一隊</button>
+        <button class="btn ghost" id="backBtn" type="button">回編隊</button>
+      </div>
+      <div id="tabBody"></div>
+    </div>
+  </section>
+</div>
+
+<dialog id="pickDlg">
+  <div class="row"><b id="pickTitle" style="font-family:var(--serif);letter-spacing:.15em"></b><span style="flex:1"></span>
+  <button class="btn ghost" id="pickClose" type="button">關閉</button></div>
+  <input type="text" id="pickSearch" placeholder="搜尋…" style="width:100%;margin-top:8px">
+  <div class="pickgrid" id="pickGrid"></div>
+</dialog>
+
+<script type="module">
+import {battle,fullRedStats,bestArm,traitBattle,statsAt,traitsAtRed} from './slg/engine.js?v=79';
+import {makeKit} from './slg/teamlib.js?v=18';
+import {traitFx as traitFxR,armLevel as armLevelR} from './slg/rules.js?v=2';
+
+const $=id=>document.getElementById(id);
+const el=(t,a={},...kids)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k==='class')e.className=v;else if(k==='html')e.innerHTML=v;else e.setAttribute(k,v)}for(const c of kids)if(c!=null)e.append(c);return e};
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const artSrc=i=>typeof i==='number'?`img/c${String(i).padStart(3,'0')}.webp`:`img/${i}.webp?v=s3b`;
+const D=await (await fetch('land.json',{cache:'no-cache'})).json();
+const J=f=>fetch(f,{cache:'no-cache'}).then(r=>r.json()).catch(()=>null);
+const [CARDS,POWER,FIELD,EX,OFFICIAL]=await Promise.all(['data.json','skillpower.json','field.json','generals_extra.json','official.json'].map(J));
+const CARD=new Map((CARDS||[]).map(c=>[c.n,c])),RATE={5:.0016,4:.009,3:.0344};
+const pulls=n=>{const c=CARD.get(n);return 1/(c?.s1?c.s1/100:RATE[c?.r||D.stats?.[n]?.r||5]||RATE[5])};
+const KIT=makeKit(D,{power:POWER||{},tags:Object.fromEntries(Object.entries(EX||{}).map(([k,v])=>[k,v.tags||[]])),pulls,field:FIELD||{},official:OFFICIAL||[]});
+const ROSTER=new Map();
+for(const c of CARDS||[])ROSTER.set(c.n,{n:c.n,r:D.stats?.[c.n]?.r||c.r,c:D.stats?.[c.n]?.c??c.c,img:c.id});
+for(const[n,x]of Object.entries(D.stats||{}))if(!ROSTER.has(n))ROSTER.set(n,{n,r:x.r??5,c:x.c,img:D.art?.[n]??null});
+for(const t of Object.values(D.teams))for(const g of t){const n=g.n==='池田恒興'?'池田恆興':g.n;if(!ROSTER.has(n))ROSTER.set(n,{n,r:g.r,c:g.c,img:g.img??null})}
+const innateOf=n=>D.innate[n]??D.innate[n==='池田恆興'?'池田恒興':n]??null;
+const TEACHABLE=new Set(Object.values(D.teach||{}));
+const INNATE=new Set([...Object.values(D.innate),...Object.values(D.stats||{}).map(x=>x.inn).filter(Boolean)].filter(n=>!TEACHABLE.has(n)));
+const SKILL_POOL=Object.keys(D.skills).filter(n=>!INNATE.has(n)&&D.kind?.[n]!=='內政'&&!D.skillText?.[n]?.only).sort();
+const ALLN=[...ROSTER.keys()].filter(n=>D.stats?.[n]).sort((a,b)=>(ROSTER.get(b).r-ROSTER.get(a).r)||a.localeCompare(b,'zh-Hant'));
+const ARMS=[['騎','騎兵'],['弓','弓兵'],['槍','足輕'],['鐵炮','鐵炮'],['器械','器械']];
+const GRADE={5:'S',4:'A',3:'B'};
+const gradeOf=(s,n)=>D.skillText?.[s]?.g||GRADE[ROSTER.get(n)?.r]||'S';
+const keysAt=lv=>Object.keys(D.teams).filter(k=>new RegExp(`^l${lv}[a-z]$`).test(k));
+const armOfG=k=>D.reports.find(r=>r.t===k&&r.ty)?.ty||'騎';
+function deathShare(lv){const xs=D.reports.filter(r=>r.lv===lv&&r.srv===2&&r.ad!=null).map(r=>r.ad/Math.max(1,r.ad+r.aw));
+  const all=D.reports.filter(r=>r.srv===2&&r.ad!=null).map(r=>r.ad/Math.max(1,r.ad+r.aw));
+  const src=xs.length?xs:all;return src.length?src.reduce((a,b)=>a+b,0)/src.length:.5}
+
+// ---------- 狀態 ----------
+const DEF=()=>({mode:'land',lv:6,gk:'',
+  my:{arm:'',gens:[{n:'武田信玄',red:5,lv:50,t:10000,s:['','']},{n:'山本勘助',red:5,lv:50,t:10000,s:['','']},{n:'飯富虎昌',red:5,lv:50,t:10000,s:['','']}]},
+  en:{arm:'',gens:[{n:'立花誾千代',red:5,lv:50,t:10000,s:['','']},{n:'立花道雪',red:5,lv:50,t:10000,s:['','']},{n:'北條氏康',red:5,lv:50,t:10000,s:['','']}]}});
+let S=DEF();
+try{const o=JSON.parse(localStorage.getItem('shinsen-battle-preview-v2'));if(o&&o.my&&o.en)S=Object.assign(DEF(),o)}catch{}
+const save=()=>{try{localStorage.setItem('shinsen-battle-preview-v2',JSON.stringify(S))}catch{}};
+let carry=null;      // 連戰兵力延續 [t,t,t]
+let waveIdx=0,waveQueue=[];
+let REP=null,repTab='overview',showSkDetail=false,chartKind='troops',chartOff=new Set(),detailRound=0;
+
+// ---------- 組隊（沿用 land.html buildAuto / garrison） ----------
+const clone=t=>({...t,gens:t.gens.map(g=>({...g,st:{...g.st}}))});
+const sumT=t=>t.gens.reduce((a,g)=>a+Math.max(0,g.troops),0);
+function resolved(spec,arm){ // 回傳每人實際戰法（固有＋傳承，空位依推薦補）
+  const names=spec.map(g=>g.n);
+  const stt=spec.map(g=>({n:g.n,red:g.red||0,st:fullRedStats(D,g.n,names,arm,g.lv||50,Object.fromEntries(spec.map(x=>[x.n,x.red||0])),null)}));
+  const pl=KIT.pick(stt,spec.map(g=>(g.s||[]).filter(Boolean)),{},{arm});
+  return pl.sel;
+}
+function buildSide(team,side,troopsArr){
+  const spec=team.gens,names=spec.map(g=>g.n),arm=team.arm||bestArm(D,names)||'槍';
+  const red=Object.fromEntries(spec.map(g=>[g.n,g.red||0]));
+  const stt=spec.map(g=>({n:g.n,red:g.red||0,st:fullRedStats(D,g.n,names,arm,g.lv||50,red,null)}));
+  const pl=KIT.pick(stt,spec.map(g=>(g.s||[]).filter(Boolean)),{},{arm}),tb=traitBattle(D,names,red);
+  return{name:names[0]+'隊',side,arm,terrain:'平',gens:spec.map((g,i)=>{const tr=troopsArr?troopsArr[i]:(g.t||10000);
+    return{n:g.n,lv:g.lv||50,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,f:D.stats?.[g.n]?.f,st:stt[i].st,
+      troops:tr,max:g.t||10000,skills:[innateOf(g.n),...pl.sel[i]].filter(Boolean).map(x=>KIT.ps(x,10)),bg:null}})};
+}
+const G_SKLV={5:[5,4,4],6:[7,6,6]};
+const G_BG_JIN={d:'陣立',q:'生生不息',fx:{takenStrat:3.6,takenBlade:1}},G_BG_KI={d:'機略',q:'破陣之勢',fx:{dmgAct:2.5,dmg:1}};
+const G_BG={l6d:{吉川廣家:{d:'機略',q:'破陣之勢',fx:{dmgAct:2.5,dmgStrat:1}},宍戶隆家:{d:'機略',q:'破陣之勢',fx:{dmgAct:2.5,dmg:1}},毛利輝元:{d:'陣立',q:'生生不息',fx:{takenStrat:3.6,takenBlade:1}}},
+  l6e:{池田恆興:G_BG_JIN,齋藤利三:G_BG_JIN,下方貞清:{d:'機略',q:'破陣之勢',fx:{dmgAct:2.5,dmg:1}}}};
+const gBgOf=(k,lv,n,i)=>G_BG[k]?.[n]||(lv===6?(i===0?G_BG_JIN:G_BG_KI):null);
+function garrison(k,lv){const L=D.levels[lv],t=D.teams[k],gs=[t[2],t[0],t[1]],arm=armOfG(k);
+  const names=gs.map(g=>g.n),tb=traitBattle(D,names,0),lvA=armLevelR(D,names,arm,0,0).lv;
+  return{name:t[2].n+'隊',side:1,arm,terrain:'城',key:k,gens:gs.map((g,i)=>{const st=statsAt(D,g.n,L.glv,g.r),own={};
+    st.統率+=Math.floor(L.glv/10)*10;
+    for(const tr of traitsAtRed(D,g.n,0)){const x=traitFxR(D,g.n,tr);if(x.stat)own[x.stat]=(own[x.stat]||0)+x.pct}
+    for(const x in st)st[x]=Math.round(st[x]*(1+(lvA*2+(own[x]||0))/100)*100)/100;
+    return{n:g.n,lv:L.glv,st,tr:tb[i].tr,trTm:tb[i].tm,tcIn:tb[i].tc,troops:L.per,max:L.per,
+      skills:g.s.map((x,j)=>KIT.ps(x,G_SKLV[lv]?.[j]??null)),bg:gBgOf(k,+lv,g.n,i)}})}}
+const enemyTeam=()=>S.mode==='land'?garrison(S.gk||keysAt(S.lv)[0],S.lv):buildSide(S.en,1);
+const enemySpec=()=>{ // 顯示用
+  if(S.mode!=='land')return S.en.gens.map(g=>({...g,skills:null}));
+  const L=D.levels[S.lv],t=D.teams[S.gk||keysAt(S.lv)[0]];
+  return[t[2],t[0],t[1]].map(g=>({n:g.n,red:0,lv:L.glv,t:L.per,s:[],skills:g.s}));
+};
+
+// ---------- 卡片 ----------
+function cardEl(g,i,side,opts={}){
+  const ro=ROSTER.get(g.n)||{r:5,c:'?',img:null};
+  const left=opts.left??g.t,max=opts.max??g.t;
+  const wrap=el('div',{class:'gcard'+(left<=0?' dead':'')});
+  wrap.append(el('div',{class:'role '+(i===0?'boss':'sub')},i===0?'大將':'副將'));
+  const pic=el('div',{class:'portrait'});
+  if(ro.img!=null)pic.append(el('img',{src:artSrc(ro.img),alt:g.n,loading:'lazy'}));
+  pic.append(el('div',{class:'cost'},String(ro.c??'?')),
+    el('div',{class:'lvred'},`Lv${g.lv||50}　${'◆'.repeat(g.red||0)}${'◇'.repeat(5-(g.red||0))}`),
+    el('div',{class:'nm'},g.n));
+  if(left<=0)pic.append(el('div',{class:'rout'},'潰敗'));
+  if(opts.onPick)pic.onclick=opts.onPick;
+  wrap.append(pic);
+  wrap.append(el('div',{class:'troops'},`兵 ${fmt(left)}${opts.showMax?' / '+fmt(max):''}`));
+  const bar=el('div',{class:'bar'+(side===1?' red':'')});bar.append(el('i',{style:`width:${Math.max(0,Math.min(1,max?left/max:0))*100}%`}));
+  wrap.append(bar);
+  if(opts.skills)for(const sk of opts.skills)wrap.append(sk);
+  if(opts.adv)wrap.append(opts.adv);
+  return wrap;
+}
+function skillRows(team,g,i,side){
+  const arm=team.arm||bestArm(D,team.gens.map(x=>x.n))||'槍';
+  const sel=resolved(team.gens,arm)[i]||[];
+  const rows=[];
+  const inn=innateOf(g.n);
+  if(inn)rows.push(el('button',{class:'skrow plain',type:'button'},el('span',{class:'g'},gradeOf(inn,g.n)),inn,el('span',{class:'st'},'固有')));
+  const filled=sel.filter(x=>!(g.s||[]).includes(x));let fi=0;
+  for(let j=0;j<2;j++){
+    const cur=g.s?.[j]||'',shown=cur||filled[fi++]||'';
+    const b=el('button',{class:'skrow'+(cur?'':' auto'),type:'button'},
+      el('span',{class:'g'},shown?gradeOf(shown,g.n):'—'),shown||'（自動推薦）',
+      el('span',{class:'st'},cur?'':'推薦'));
+    b.onclick=()=>pickSkill(side,i,j);
+    rows.push(b);
+  }
+  return rows;
+}
+function advEl(team,g,i,side){
+  const d=el('details',{class:'adv'},el('summary',{},'進階（紅度／等級／兵量）'));
+  const grid=el('div',{class:'grid'});
+  const red=el('select',{'aria-label':'紅度'},...[0,1,2,3,4,5].map(v=>el('option',{value:String(v)},v+' 紅')));
+  red.value=String(g.red||0);red.onchange=()=>{g.red=+red.value;changed()};
+  const lv=el('input',{type:'number',min:'1',max:'50',value:String(g.lv||50),'aria-label':'等級'});
+  lv.onchange=()=>{g.lv=Math.max(1,Math.min(50,+lv.value||50));changed()};
+  const t=el('input',{type:'number',min:'1',step:'100',value:String(g.t||10000),'aria-label':'兵量'});
+  t.onchange=()=>{g.t=Math.max(1,+t.value||10000);changed()};
+  grid.append(el('span',{},'紅度'),red,el('span',{},'等級'),lv,el('span',{},'兵量'),t);
+  d.append(grid);return d;
+}
+function renderSetup(){
+  $('modeLand').setAttribute('aria-pressed',String(S.mode==='land'));
+  $('modePvp').setAttribute('aria-pressed',String(S.mode==='pvp'));
+  $('landCtl').hidden=S.mode!=='land';
+  $('enArm').hidden=$('enArmLbl').hidden=S.mode==='land';
+  // 土地等級
+  const lc=$('lvChips');lc.replaceChildren();
+  for(const lv of Object.keys(D.levels).map(Number).sort((a,b)=>a-b)){
+    const b=el('button',{class:'chip',type:'button','aria-pressed':String(lv===S.lv)},'Lv'+lv);
+    b.onclick=()=>{S.lv=lv;S.gk='';carry=null;changed()};lc.append(b);
+  }
+  const gs=$('gkSel');gs.replaceChildren(el('option',{value:''},'隨機遭遇'));
+  for(const k of keysAt(S.lv)){const t=D.teams[k];gs.append(el('option',{value:k},`${t[2].n}隊（${t[0].n}、${t[1].n}）`))}
+  gs.value=S.gk;gs.onchange=()=>{S.gk=gs.value;carry=null;changed()};
+  const L=D.levels[S.lv];
+  $('lvInfo').textContent=`守將 Lv${L.glv}、每人 ${fmt(L.per)} 兵、共 ${L.waves||1} 隊`;
+  for(const[id,team]of[['myArm',S.my],['enArm',S.en]]){
+    const sel=$(id);sel.replaceChildren(el('option',{value:''},'自動（特性最佳）'),
+      ...ARMS.map(([k,t])=>el('option',{value:k},t)));
+    sel.value=team.arm||'';sel.onchange=()=>{team.arm=sel.value;changed()};
+  }
+  $('enTitle').textContent=S.mode==='land'?`Lv${S.lv} 土地守軍`:'對方玩家';
+  const my=$('myCards');my.replaceChildren();
+  S.my.gens.forEach((g,i)=>my.append(cardEl(g,i,0,{onPick:()=>pickGeneral(0,i),
+    skills:skillRows(S.my,g,i,0),adv:advEl(S.my,g,i,0)})));
+  const en=$('enCards');en.replaceChildren();
+  if(S.mode==='land'){
+    enemySpec().forEach((g,i)=>en.append(cardEl(g,i,1,{
+      skills:g.skills.map(s=>el('button',{class:'skrow plain',type:'button'},
+        el('span',{class:'g'},gradeOf(s,g.n)),s))})));
+  }else{
+    S.en.gens.forEach((g,i)=>en.append(cardEl(g,i,1,{onPick:()=>pickGeneral(1,i),
+      skills:skillRows(S.en,g,i,1),adv:advEl(S.en,g,i,1)})));
+  }
+  renderSaved();
+}
+
+// ---------- 勝率 ----------
+let rateTimer=null,rateSeq=0;
+function scheduleRate(){clearTimeout(rateTimer);rateTimer=setTimeout(calcRate,350)}
+async function calcRate(){
+  const seq=++rateSeq;
+  $('rateWord').textContent='…';$('rateNote').textContent='計算勝率中…';
+  await new Promise(r=>setTimeout(r));
+  let W=0,Dr=0,Ls=0;const N=30;
+  for(let n=0;n<N;n++){
+    const me=buildSide(S.my,0,carry);
+    let res;
+    if(S.mode==='land'){
+      const waves=D.levels[S.lv].waves||1,ks=keysAt(S.lv);
+      const queue=S.gk?[S.gk,...ks.filter(k=>k!==S.gk).sort(()=>Math.random()-.5)]:[...ks].sort(()=>Math.random()-.5);
+      res='W';
+      for(let w=0;w<waves;w++){const r=battle(me,garrison(queue[w%queue.length],S.lv));res=r.res;if(res!=='W')break}
+    }else res=battle(me,buildSide(S.en,1)).res;
+    if(res==='W')W++;else if(res==='D')Dr++;else Ls++;
+    if(n%6===5){await new Promise(r=>setTimeout(r));if(seq!==rateSeq)return}
+  }
+  if(seq!==rateSeq)return;
+  $('rateWord').textContent=Math.round(W/N*100)+'%';
+  $('rateNote').textContent=`預測勝率（${N} 場模擬${carry?'，連戰兵力延續':''}）`;
+  const bar=$('rateBar');bar.hidden=false;
+  bar.children[0].style.width=W/N*100+'%';bar.children[0].textContent=W?'勝 '+W:'';
+  bar.children[1].style.width=Dr/N*100+'%';bar.children[1].textContent=Dr?'平 '+Dr:'';
+  bar.children[2].style.width=Ls/N*100+'%';bar.children[2].textContent=Ls?'敗 '+Ls:'';
+}
+function changed(){save();renderSetup();scheduleRate()}
+
+// ---------- 選人／選戰法彈窗 ----------
+let pickCb=null;
+function openPick(title,items,cb){
+  $('pickTitle').textContent=title;pickCb=cb;
+  const search=$('pickSearch');search.value='';
+  const render=()=>{
+    const q=search.value.trim(),grid=$('pickGrid');grid.replaceChildren();
+    for(const it of items){
+      if(q&&!it.label.includes(q)&&!(it.sub||'').includes(q))continue;
+      const b=el('button',{type:'button'},it.label,it.sub?el('div',{class:'sub'},it.sub):null);
+      b.onclick=()=>{$('pickDlg').close();pickCb(it.value)};
+      grid.append(b);
+      if(grid.children.length>=300)break;
+    }
+  };
+  search.oninput=render;render();
+  $('pickDlg').showModal();search.focus();
+}
+$('pickClose').onclick=()=>$('pickDlg').close();
+function pickGeneral(side,i){
+  const team=side===0?S.my:S.en;
+  openPick('選擇武將',ALLN.map(n=>{const ro=ROSTER.get(n);
+    return{label:n,sub:`${ro.r}★・Cost ${ro.c}・固有 ${innateOf(n)||'—'}`,value:n}}),
+    n=>{team.gens[i].n=n;team.gens[i].s=['',''];changed()});
+}
+function pickSkill(side,i,j){
+  const team=side===0?S.my:S.en,g=team.gens[i];
+  openPick(`選擇戰法（${g.n}）`,[{label:'（留空，依推薦自動配）',value:''},
+    ...SKILL_POOL.map(s=>({label:s,sub:`${gradeOf(s,g.n)}・${D.kind?.[s]||''}`,value:s}))],
+    s=>{g.s=g.s||['',''];g.s[j]=s;changed()});
+}
+
+// ---------- 存隊伍 ----------
+const SAVED_KEY='shinsen-battle-teams-v2';
+const loadSaved=()=>{try{return JSON.parse(localStorage.getItem(SAVED_KEY))||{}}catch{return{}}};
+function renderSaved(){
+  const box=$('savedList');box.replaceChildren();
+  for(const name of Object.keys(loadSaved())){
+    const item=el('span',{class:'item'},name);
+    const load=el('button',{type:'button'},'載入');
+    load.onclick=()=>{const t=loadSaved()[name];if(t){S.my=JSON.parse(JSON.stringify(t));carry=null;changed()}};
+    const del=el('button',{type:'button',class:'del'},'✕');
+    del.onclick=()=>{const all=loadSaved();delete all[name];
+      try{localStorage.setItem(SAVED_KEY,JSON.stringify(all))}catch{}renderSaved()};
+    item.append(load,del);box.append(item);
+  }
+}
+$('saveBtn').onclick=()=>{
+  const name=$('saveName').value.trim()||S.my.gens.map(g=>g.n).join('、');
+  const all=loadSaved();all[name]=JSON.parse(JSON.stringify(S.my));
+  try{localStorage.setItem(SAVED_KEY,JSON.stringify(all))}catch{}
+  $('saveName').value='';renderSaved();
+};
+$('exportBtn').onclick=async()=>{
+  const code=btoa(unescape(encodeURIComponent(JSON.stringify({my:S.my,en:S.en,mode:S.mode,lv:S.lv}))));
+  $('codeBox').value=code;
+  try{await navigator.clipboard.writeText(code)}catch{}
+};
+$('importBtn').onclick=()=>{
+  try{const o=JSON.parse(decodeURIComponent(escape(atob($('codeBox').value.trim()))));
+    if(o.my)S.my=o.my;if(o.en)S.en=o.en;if(o.mode)S.mode=o.mode;if(o.lv)S.lv=o.lv;
+    carry=null;changed();$('codeBox').value='';$('codeBox').placeholder='匯入成功';
+  }catch{$('codeBox').placeholder='代碼看不懂，請確認貼上完整代碼';$('codeBox').value=''}
+};
+
+// ---------- 開打與動畫 ----------
+let anim={timer:null,paused:false,speed:1,idx:0,events:[],troops:null};
+function startFight(nextWave=false){
+  if(S.mode==='land'&&!nextWave){
+    const ks=keysAt(S.lv);
+    waveQueue=S.gk?[S.gk,...ks.filter(k=>k!==S.gk).sort(()=>Math.random()-.5)]:[...ks].sort(()=>Math.random()-.5);
+    waveIdx=0;
+  }
+  const me=buildSide(S.my,0,carry);
+  const en=S.mode==='land'?garrison(waveQueue[waveIdx%waveQueue.length],S.lv):buildSide(S.en,1);
+  const t0=[me.gens.map(g=>g.troops),en.gens.map(g=>g.troops)];
+  const max0=[me.gens.map(g=>g.max),en.gens.map(g=>g.max)];
+  const sks=[me.gens.map(g=>g.skills.map(s=>s.name)),en.gens.map(g=>g.skills.map(s=>s.name))];
+  const names=[me.gens.map(g=>g.n),en.gens.map(g=>g.n)];
+  const lvred=[S.my.gens.map(g=>({lv:g.lv||50,red:g.red||0})),
+    S.mode==='land'?en.gens.map(g=>({lv:g.lv,red:0})):S.en.gens.map(g=>({lv:g.lv||50,red:g.red||0}))];
+  const r=battle(me,en);
+  REP={res:r.res,rounds:r.rounds,log:r.log,names,t0,max0,sks,lvred,
+    t1:[me.gens.map(g=>Math.max(0,g.troops)),en.gens.map(g=>Math.max(0,g.troops))],
+    arms:[me.arm,en.arm],wave:waveIdx+1,waves:S.mode==='land'?(D.levels[S.lv].waves||1):1};
+  playAnim();
+}
+function animCards(){
+  for(const[boxId,side]of[['animMy',0],['animEn',1]]){
+    const box=$(boxId);box.replaceChildren();
+    REP.names[side].forEach((n,i)=>{
+      const g={n,lv:REP.lvred[side][i].lv,red:REP.lvred[side][i].red,t:REP.t0[side][i]};
+      const c=cardEl(g,i,side,{left:anim.troops[side][i],max:REP.max0[side][i],showMax:true});
+      c.dataset.side=side;c.dataset.i=i;box.append(c);
+    });
+  }
+}
+function playAnim(){
+  $('setup').hidden=true;$('report').hidden=true;$('anim').hidden=false;
+  $('animEnTitle').textContent=S.mode==='land'?`Lv${S.lv} 土地守軍（第 ${REP.wave}/${REP.waves} 隊）`:'對方玩家';
+  $('animWord').textContent='';$('animBanner').textContent='';
+  anim={timer:null,paused:false,speed:1,idx:0,
+    troops:[REP.t0[0].slice(),REP.t0[1].slice()],
+    events:REP.log.filter(e=>['round','atk','skill','prep','stun','seal'].includes(e.type)&&
+      (e.type==='round'||e.type==='prep'||e.type==='stun'||e.type==='seal'||(e.tg||[]).some(t=>t.v||t.heal)))};
+  $('pauseBtn').textContent='暫停';$('speedBtn').textContent='速度 1x';
+  animCards();stepAnim();
+}
+function stepAnim(){
+  clearTimeout(anim.timer);
+  if(anim.paused)return;
+  if(anim.idx>=anim.events.length){showReport();return}
+  const e=anim.events[anim.idx++];
+  let delay=620;
+  if(e.type==='round'){$('animRound').textContent='回合 '+['一','二','三','四','五','六','七','八'][e.round-1];
+    $('animBanner').textContent='';delay=420}
+  else{
+    const actor=document.querySelector(`#anim .gcard[data-side="${e.side}"][data-i="${e.i}"]`);
+    if(e.type==='prep')$('animBanner').textContent=`【${e.skill}】準備中`;
+    else if(e.type==='stun'||e.type==='seal')$('animBanner').textContent=`${REP.names[e.side][e.i]} ${e.why||'無法行動'}`;
+    else{
+      $('animBanner').textContent=e.type==='skill'?`【${e.skill}】`:'普通攻擊';
+      if(actor){actor.classList.add(e.side===0?'lunge-r':'lunge-l');
+        setTimeout(()=>actor.classList.remove('lunge-r','lunge-l'),300)}
+      for(const t of e.tg||[]){
+        if(t.left!=null)anim.troops[t.side][t.i]=Math.max(0,t.left);
+        if(!t.v&&!t.heal)continue;
+        const target=document.querySelector(`#anim .gcard[data-side="${t.side}"][data-i="${t.i}"] .portrait`);
+        if(target){
+          const num=el('div',{class:'dmgnum'+(t.heal?' heal':t.crit?' crit':'')},
+            (t.heal?'+':'−')+fmt(t.heal||t.v));
+          num.style.left=(30+Math.random()*40)+'%';num.style.top='38%';
+          target.append(num);setTimeout(()=>num.remove(),1000);
+          if(t.v){const card=target.closest('.gcard');card.classList.add('hit');
+            setTimeout(()=>card.classList.remove('hit'),320)}
+        }
+      }
+      animCardsKeep();
+    }
+  }
+  anim.timer=setTimeout(stepAnim,delay/anim.speed);
+}
+function animCardsKeep(){ // 只更新兵力數字與條，不重建卡片（保留傷害數字）
+  document.querySelectorAll('#anim .gcard').forEach(c=>{
+    const s=+c.dataset.side,i=+c.dataset.i,left=anim.troops[s][i],max=REP.max0[s][i];
+    c.classList.toggle('dead',left<=0);
+    const tr=c.querySelector('.troops');if(tr)tr.textContent=`兵 ${fmt(left)} / ${fmt(max)}`;
+    const bar=c.querySelector('.bar i');if(bar)bar.style.width=Math.max(0,Math.min(1,max?left/max:0))*100+'%';
+    if(left<=0&&!c.querySelector('.rout'))c.querySelector('.portrait').append(el('div',{class:'rout'},'潰敗'));
+  });
+}
+$('pauseBtn').onclick=()=>{anim.paused=!anim.paused;$('pauseBtn').textContent=anim.paused?'繼續':'暫停';if(!anim.paused)stepAnim()};
+$('speedBtn').onclick=()=>{anim.speed=anim.speed>=4?1:anim.speed*2;$('speedBtn').textContent='速度 '+anim.speed+'x'};
+$('skipBtn').onclick=()=>{clearTimeout(anim.timer);showReport()};
+$('fightBtn').onclick=()=>{carry=null;startFight(false)};
+$('modeLand').onclick=()=>{S.mode='land';carry=null;changed()};
+$('modePvp').onclick=()=>{S.mode='pvp';carry=null;changed()};
+
+// ---------- 戰報統計 ----------
+function computeStats(){
+  // 每人：普攻殺敵/戰法殺敵/救援/損失；每戰法：發動/擊殺/救援；逐回合：剩兵/殺敵/救援
+  const P=[0,1].map(s=>[0,1,2].map(i=>({atk:0,sk:0,heal:0,loss:0,skills:{}})));
+  const rounds=Math.max(1,REP.rounds);
+  const perRound=[0,1].map(s=>[0,1,2].map(i=>({
+    troops:Array(rounds).fill(null),kill:Array(rounds).fill(0),heal:Array(rounds).fill(0)})));
+  const cur=[REP.t0[0].slice(),REP.t0[1].slice()];
+  let round=0;
+  const skOf=(s,i,name)=>P[s][i].skills[name]??={cast:0,kill:0,heal:0};
+  for(const e of REP.log){
+    if(e.type==='round'){round=e.round;continue}
+    if(e.type==='skill'&&e.skill&&!e.aux)skOf(e.side,e.i,e.skill).cast++;
+    for(const t of e.tg||[]){
+      if(t.left!=null)cur[t.side][t.i]=Math.max(0,t.left);
+      if(t.v){P[t.side][t.i].loss+=t.v;
+        if(e.type==='atk')P[e.side][e.i].atk+=t.v;
+        else if(e.type==='skill'){P[e.side][e.i].sk+=t.v;if(e.skill)skOf(e.side,e.i,e.skill).kill+=t.v}
+        if(round>=1)perRound[e.side][e.i].kill[round-1]+=t.v;
+      }
+      if(t.heal){P[e.side][e.i].heal+=t.heal;
+        if(e.type==='skill'&&e.skill)skOf(e.side,e.i,e.skill).heal+=t.heal;
+        if(round>=1)perRound[e.side][e.i].heal[round-1]+=t.heal;
+      }
+    }
+    if(round>=1)for(const s of[0,1])for(let i=0;i<3;i++)perRound[s][i].troops[round-1]=cur[s][i];
+  }
+  for(const s of[0,1])for(let i=0;i<3;i++){
+    let last=REP.t0[s][i];
+    perRound[s][i].troops=perRound[s][i].troops.map(v=>v==null?last:(last=v));
+  }
+  return{P,perRound,rounds};
+}
+function showReport(){
+  $('anim').hidden=true;$('setup').hidden=true;$('report').hidden=false;
+  const word={W:'勝利',D:'平局',L:'敗北'}[REP.res];
+  const badge=$('resBadge');badge.textContent=word;
+  badge.className='badge'+(REP.res==='L'?' lose':REP.res==='D'?' draw':'');
+  const ds=S.mode==='land'?deathShare(S.lv):.5;
+  for(const[side,id]of[[0,'tbMe'],[1,'tbEn']]){
+    const left=REP.t1[side].reduce((a,b)=>a+b,0),max=REP.t0[side].reduce((a,b)=>a+b,0);
+    const loss=Math.max(0,max-left),dead=Math.round(loss*ds),wounded=loss-dead;
+    const box=$(id);box.replaceChildren(
+      el('div',{},side===0?'⚔ 我方':'🛡 '+(S.mode==='land'?`Lv${S.lv} 守軍（第 ${REP.wave}/${REP.waves} 隊）`:'對方'),
+        `　兵 ${fmt(left)}/${fmt(max)}　傷 ${fmt(wounded)}　死 ${fmt(dead)}`));
+    const bar=el('div',{class:'bar'+(side===1?' red':'')});
+    bar.append(el('i',{style:`width:${max?left/max*100:0}%`}));box.append(bar);
+  }
+  const canNext=S.mode==='land'&&REP.res==='W'&&waveIdx+1<REP.waves;
+  $('nextBtn').hidden=!canNext;
+  $('againBtn').textContent=S.mode==='land'?'重新出征':'再戰一次';
+  repTab='overview';renderRepTab();
+  window.scrollTo({top:0});
+}
+$('backBtn').onclick=()=>{$('report').hidden=true;$('setup').hidden=false;carry=null;changed()};
+$('againBtn').onclick=()=>{carry=null;startFight(false)};
+$('nextBtn').onclick=()=>{carry=REP.t1[0].slice();waveIdx++;startFight(true)};
+document.querySelectorAll('#repTabs .tabbtn').forEach(b=>b.onclick=()=>{repTab=b.dataset.tab;renderRepTab()});
+
+function renderRepTab(){
+  document.querySelectorAll('#repTabs .tabbtn').forEach(b=>
+    b.setAttribute('aria-pressed',String(b.dataset.tab===repTab)));
+  const body=$('tabBody');
+  if(repTab==='overview')renderOverview(body);
+  else if(repTab==='stats')renderStats(body);
+  else if(repTab==='charts')renderCharts(body);
+  else renderDetail(body);
+}
+function renderOverview(body){
+  const{P}=computeStats();
+  const mk=(side)=>{
+    const cards=el('div',{class:'cards'});
+    REP.names[side].forEach((n,i)=>{
+      const g={n,lv:REP.lvred[side][i].lv,red:REP.lvred[side][i].red,t:REP.t0[side][i]};
+      const rows=REP.sks[side][i].map(s=>{
+        const st=P[side][i].skills[s]||{cast:0,kill:0,heal:0};
+        const wrap=el('div',{});
+        wrap.append(el('button',{class:'skrow plain',type:'button'},
+          el('span',{class:'g'},gradeOf(s,n)),s));
+        if(showSkDetail)wrap.append(el('div',{class:'note',style:'text-align:left;padding:2px 8px'},
+          `發動 ${st.cast}　擊殺 ${fmt(st.kill)}　救援 ${fmt(st.heal)}`));
+        return wrap;
+      });
+      rows.push(el('button',{class:'skrow plain',type:'button'},
+        el('span',{class:'g'},'A'),'普通攻擊'));
+      if(showSkDetail)rows.push(el('div',{class:'note',style:'text-align:left;padding:2px 8px'},
+        `擊殺 ${fmt(P[side][i].atk)}`));
+      cards.append(cardEl(g,i,side,{left:REP.t1[side][i],max:REP.max0[side][i],skills:rows}));
+    });
+    return cards;
+  };
+  const vs=el('div',{class:'vs'});
+  const left=el('div',{},el('div',{class:'sidehd me'},el('span',{},'⚔ 進攻'),el('span',{},'我方')),mk(0));
+  const mid=el('div',{class:'center'},el('div',{class:'bigword '+(REP.res==='W'?'win':REP.res==='L'?'lose':'draw')},
+    {W:'勝利',D:'平局',L:'敗北'}[REP.res]),
+    el('div',{class:'note'},`${REP.rounds} 回合`));
+  const right=el('div',{class:'side-en'},el('div',{class:'sidehd en'},
+    el('span',{},S.mode==='land'?'守軍':'對方'),el('span',{},'🛡 防守')),mk(1));
+  vs.append(left,mid,right);
+  const toggle=el('label',{class:'row',style:'justify-content:flex-end;margin-top:8px'},
+    '顯示戰法詳情');
+  const cb=el('input',{type:'checkbox'});cb.checked=showSkDetail;
+  cb.onchange=()=>{showSkDetail=cb.checked;renderRepTab()};
+  toggle.append(cb);
+  body.replaceChildren(vs,toggle);
+}
+function renderStats(body){
+  const{P}=computeStats();
+  const ds=S.mode==='land'?deathShare(S.lv):.5;
+  const head=el('tr',{},...[0,1].flatMap(s=>REP.names[s].map((n,i)=>
+    el('th',{},i===0?'★ ':'',n))).slice(0,3),
+    el('th',{},'項目'),
+    ...REP.names[1].map((n,i)=>el('th',{},i===0?'★ ':'',n)));
+  const row=(label,fn,cls)=>el('tr',{},
+    ...[0,1,2].map(i=>el('td',{class:cls||''},fmt(fn(0,i)))),
+    el('td',{class:'mid'},label),
+    ...[0,1,2].map(i=>el('td',{class:cls||''},fmt(fn(1,i)))));
+  const table=el('table',{class:'stat'},head,
+    row('普通攻擊殺敵',(s,i)=>P[s][i].atk),
+    row('戰法殺敵',(s,i)=>P[s][i].sk,'c-blue'),
+    row('救援',(s,i)=>P[s][i].heal,'c-green'),
+    row('損失',(s,i)=>P[s][i].loss,'c-red'),
+    row('本場傷兵',(s,i)=>Math.round(Math.max(0,REP.t0[s][i]-REP.t1[s][i])*(1-ds))));
+  body.replaceChildren(el('div',{class:'scrollx'},table),
+    el('p',{class:'note'},'傷兵／陣亡比例依實戰戰報估算（引擎只算總損失）。'));
+}
+const CHART_COLORS=['#2f3fb2','#2f8fd2','#1e9e8f','#a02fb2','#c2541e','#8f7a1e'];
+function renderCharts(body){
+  const{perRound,rounds}=computeStats();
+  const kinds=[['troops','剩餘兵力'],['kill','殺敵'],['heal','救援']];
+  const ctl=el('div',{class:'row',style:'margin-bottom:8px'});
+  for(const[k,t]of kinds){
+    const b=el('button',{class:'chip',type:'button','aria-pressed':String(chartKind===k)},t);
+    b.onclick=()=>{chartKind=k;renderRepTab()};ctl.append(b);
+  }
+  ctl.append(el('span',{class:'note'},'點節點看該回合數值；點圖例開關武將'));
+  const series=[];
+  for(const s of[0,1])for(let i=0;i<3;i++)
+    series.push({key:s+'-'+i,name:REP.names[s][i],side:s,color:CHART_COLORS[s*3+i],
+      vals:perRound[s][i][chartKind]});
+  const W=900,H=380,padL=64,padR=16,padT=18,padB=38;
+  const maxV=Math.max(100,...series.flatMap(x=>x.vals))*1.08;
+  const X=r=>padL+(rounds===1?0.5:r/(rounds-1))*(W-padL-padR);
+  const Y=v=>padT+(1-v/maxV)*(H-padT-padB);
+  const svgNS='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(svgNS,'svg');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const mk=(t,a)=>{const e=document.createElementNS(svgNS,t);
+    for(const[k,v]of Object.entries(a))e.setAttribute(k,v);return e};
+  for(let g=0;g<=4;g++){
+    const v=maxV*g/4,y=Y(v);
+    svg.append(mk('line',{x1:padL,x2:W-padR,y1:y,y2:y,stroke:'#c9d3de','stroke-width':1}));
+    const tx=mk('text',{x:padL-8,y:y+4,'text-anchor':'end','font-size':13,fill:'#6b7684'});
+    tx.textContent=fmt(v);svg.append(tx);
+  }
+  for(let r=0;r<rounds;r++){
+    if(r%2===0)svg.append(mk('rect',{x:X(r)-26,y:padT,width:52,height:H-padT-padB,fill:'#5a6b7d14'}));
+    const tx=mk('text',{x:X(r),y:H-12,'text-anchor':'middle','font-size':14,fill:'#46525f'});
+    tx.textContent='回合'+['一','二','三','四','五','六','七','八'][r];svg.append(tx);
+  }
+  const tip=el('div',{class:'note',style:'min-height:1.4em;margin-top:4px'},'');
+  for(const s of series){
+    if(chartOff.has(s.key))continue;
+    svg.append(mk('polyline',{points:s.vals.map((v,r)=>X(r)+','+Y(v)).join(' '),
+      fill:'none',stroke:s.color,'stroke-width':2.4}));
+    s.vals.forEach((v,r)=>{
+      const c=mk('circle',{cx:X(r),cy:Y(v),r:6,fill:s.color,stroke:'#fff','stroke-width':1.6,style:'cursor:pointer'});
+      c.addEventListener('click',()=>{
+        tip.textContent=`回合${['一','二','三','四','五','六','七','八'][r]}・${s.side===0?'我方':'敵方'} ${s.name}：${kinds.find(k=>k[0]===chartKind)[1]} ${fmt(v)}`;
+      });
+      svg.append(c);
+    });
+  }
+  const legend=el('div',{class:'legend'});
+  for(const s of series){
+    const b=el('button',{type:'button',class:chartOff.has(s.key)?'off':''},
+      el('span',{style:`color:${s.color};font-weight:900`},'● '),
+      (s.side===0?'我方 ':'敵方 ')+s.name);
+    b.onclick=()=>{chartOff.has(s.key)?chartOff.delete(s.key):chartOff.add(s.key);renderRepTab()};
+    legend.append(b);
+  }
+  body.replaceChildren(ctl,el('div',{class:'chartbox'},svg),tip,legend);
+}
+function renderDetail(body){
+  const rounds=Math.max(1,REP.rounds);
+  if(detailRound>rounds)detailRound=0;
+  const tabs=el('div',{class:'roundtabs'});
+  for(let r=0;r<=rounds;r++){
+    const b=el('button',{class:'chip',type:'button','aria-pressed':String(detailRound===r)},
+      r===0?'準備階段':'回合'+['一','二','三','四','五','六','七','八'][r-1]);
+    b.onclick=()=>{detailRound=r;renderRepTab()};tabs.append(b);
+  }
+  const who=(s,i)=>`<span class="${s===0?'who-me':'who-en'}">[${REP.names[s][i]}]</span>`;
+  const lines=[];let round=0;
+  for(const e of REP.log){
+    if(e.type==='round'){round=e.round;continue}
+    if(round!==detailRound)continue;
+    if(e.type==='info'){lines.push({side:e.side,html:e.text});continue}
+    if(e.type==='prep'){lines.push({side:e.side,html:`${who(e.side,e.i)} 準備發動 <span class="sk">【${e.skill}】</span>`});continue}
+    if(e.type==='stun'||e.type==='seal'){lines.push({side:e.side,html:`${who(e.side,e.i)} 因${e.why||'控制'}無法行動`});continue}
+    if(e.type==='st'&&!e.off){lines.push({side:e.side,html:`${who(e.side,e.i)} 獲得【${e.k}】${e.note?'（'+e.note+'）':''}${e.cause?'　'+e.cause:''}`});continue}
+    if(e.type!=='atk'&&e.type!=='skill')continue;
+    const head=e.type==='atk'?`${who(e.side,e.i)} 普通攻擊`
+      :`${who(e.side,e.i)} 發動 <span class="sk">【${e.skill}】</span>`;
+    const parts=[];
+    for(const t of e.tg||[]){
+      if(t.v)parts.push(`${who(t.side,t.i)} 損失兵力 <span class="dmg">${fmt(t.v)}</span>${t.crit?'（會心）':''}（剩 ${fmt(Math.max(0,t.left??0))}）`);
+      else if(t.heal)parts.push(`${who(t.side,t.i)} 恢復兵力 <span class="heal">${fmt(t.heal)}</span>（剩 ${fmt(Math.max(0,t.left??0))}）`);
+      else if(t.status)parts.push(`${who(t.side,t.i)} 獲得【${t.status}】`);
+      else if(t.miss)parts.push(`${who(t.side,t.i)} 迴避`);
+    }
+    if(parts.length)lines.push({side:e.side,html:head+'：'+parts.join('；')});
+    else if(e.type==='skill'&&!e.aux)lines.push({side:e.side,html:head+'（效果施加）'});
+  }
+  const box=el('div',{});
+  if(!lines.length)box.append(el('p',{class:'note'},'這一階段沒有紀錄。'));
+  for(const l of lines)box.append(el('div',{class:'logline '+(l.side===0?'me':'en'),html:l.html}));
+  body.replaceChildren(tabs,box);
+}
+
+renderSetup();
+scheduleRate();
+</script>
+</body>
+</html>
