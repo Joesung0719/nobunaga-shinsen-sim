@@ -212,6 +212,8 @@ const SKFX={
   南予智將:()=>({open:{t:'nanyo',v:hi(15,30),p:hi(17.5,35)/100,dmg:hi(56,112)/100}}),   // 2026-12-02 上線值（預告 10→20%、62→124%）   // 土居清良：前 3 回合敵我全體兵刃傷害降低；友軍普攻後機率追加謀略傷害（「友軍」＝自己以外的友軍武將，Joe 2026-11-25 確認）
   風聲鶴唳:()=>({cast:{t:'fuusei',dmg:hi(83,166)/100,spd:hi(10,20)}}),   // 兵刃＋謀略各一次，速度降低 2 回合
   武士之鑑:()=>({cast:{t:'bushi',dot:hi(54,108)/100,dmg:hi(70,140)/100,dur:2}}),   // 全體潰走（兵刃持續傷害）；目標已潰走則兵刃傷害
+  // 2026-12-25 足利義輝（遊戲內畫面）：劍壓。「受武勇影響」照慣例取顯示數值（滿級）
+  公方之太刀:()=>({open:{t:'kubo',p:hi(22.5,45)/100,dmg:hi(62.5,125)/100,blk:hi(16.5,33)/100,atk:hi(7.5,15),boss:hi(5,10)}}),   // 敵軍全體各 3 層劍壓；目標普攻時機率消耗 1 層 → 兵刃傷害＋機率阻止這次普攻；每名敵軍耗盡 → 自身普攻傷害提高（可疊加）；大將技：全部耗盡 → 敵軍全體造成傷害降低 2 回合
   // 2026-11-29 補建模（事件戰法，說明已收但引擎原本沒算）
   乘虛而入:()=>({rush:{t:'joukyo',v:hi(70,140),ev:hi(17.5,35)}}),   // 松平家滅亡：普攻後目標武勇智略 -140 點 1 回合；目標已挑釁／牽制 → 自身規避 35%，否則使目標挑釁＋牽制 1 回合
   同盟姻親:()=>({cast:{t:'konin',v:hi(10,20),share:hi(10,20)/100,dur:2}}),   // 阿市出嫁：自身＋異性友軍單體受傷降低 20%（受智略影響）並分擔其 20% 傷害 2 回合；隊內沒有異性友軍時只有自身減傷（假設）
@@ -278,6 +280,7 @@ export const BOSSFX={
   義無反顧:s=>{s.nAll=hi(12,24)/100},   // 12→24% 機率目標變為敵軍全體
   先陣鼓舞:s=>{s.rate=Math.min(1,s.rate+.04)},                      // 發動機率 +4%
   仁者懷勇:s=>{s.dmg*=1.1},                                         // 友軍造成傷害的機率 +20%
+  公方之太刀:s=>{},   // 所有劍壓耗盡 → 敵軍全體造成傷害降低 5→10%、2 回合（kuboAtk 依 bossOn 處理）
   無刀取:s=>{},   // 消耗無刀勢時 7.5→15% 兩種效果都觸發（CASTX 依 bossOn）
   剛毅木訥:s=>{s.fx.open.p=Math.min(1,s.fx.open.p*1.2)},
   // 新賽季預告（以上線為準）
@@ -381,8 +384,9 @@ function parseSkill0(name,D){
   // 持續性狀態（火傷／水攻／中毒／潰走／消沉…）：「每回合持續受到傷害（傷害率a→b%…），持續N回合」或「X狀態（傷害率a→b%…），持續N回合」（官方：不可疊加、可被刷新）
   {const dt=x.match(/持續受到傷害（傷害率([\d.]+)%(?:→([\d.]+)%)?[^）]*）[^。]{0,40}?持續(\d)回合/)||x.match(/(?:火傷|水攻|中毒|潰走|消沉)(?:狀態|效果)?（傷害率([\d.]+)%(?:→([\d.]+)%)?[^）]*）[^。]{0,40}?持續(\d)回合/);
     if(dt){sk.dot={v:hi(dt[1],dt[2])/100,dur:+dt[3],kd:x.match(/火傷|水攻|中毒|潰走|消沉/)?.[0]};if(sk.dmg&&Math.abs(sk.dmg-sk.dot.v)<1e-9&&!/造成[^，。]{0,6}(兵刃|謀略)傷害/.test(x))delete sk.dmg}}
-  if(hm){sk.heal=hi(hm[1],hm[2])/100;sk.healNoStat=!/受(智略|武勇|統率|魅力|政務)影響/.test(x);sk.healSelf=/治療自身|為自身進行治療/.test(x)&&!/我軍/.test(x.slice(0,x.indexOf('治療')))}
-  {const hn=x.match(/(?:治療|恢復|為)(?:我軍|友軍)(全體|群體（(\d)(?:-(\d))?人)/);if(sk.heal&&hn&&!sk.healSelf)sk.healN=hn[1]==='全體'?[3,3]:[+hn[2],+(hn[3]||hn[2])]}   // 群體治療：治療兵力最低的 N 人（2026-12-09 前一律只治 1 人）
+  if(hm){sk.healStat=x.match(/(?:治療率|恢復率)[\d.%→]+[，,]受(武勇|統率|魅力|政務)影響/)?.[1];   // 2026-12-25：治療說明寫「受武勇／統率影響」的照寫的屬性算（之前一律用智略）
+    sk.heal=hi(hm[1],hm[2])/100;sk.healNoStat=!/受(智略|武勇|統率|魅力|政務)影響/.test(x);sk.healSelf=/治療自身|為自身進行治療/.test(x)&&!/我軍/.test(x.slice(0,x.indexOf('治療')))}
+  {const hn=x.match(/(?:治療|恢復|為)(?:我軍|友軍)(全體|群體（?(\d)(?:-(\d))?人)/);if(sk.heal&&hn&&!sk.healSelf)sk.healN=hn[1]==='全體'?[3,3]:[+hn[2],+(hn[3]||hn[2])]}   // 群體治療：治療兵力最低的 N 人（2026-12-09 前一律只治 1 人）
   sk.prepN=+(x.match(/^準備(\d)回合/)?.[1]||0);sk.prep=sk.prepN>0;   // 準備 N 回合（過去只認 1 回合，準備2回合的怪力無雙被當成即發，傷害被高估）
   const cm=x.match(/(?:有([\d.]+)%(?:→([\d.]+)%)?機率[^，。]{0,12}?)?(?:使其|並使其|使敵軍\S{0,8}?|對其施加|施加)(?:進入)?(?:持續(\d)回合的)?(威壓|麻痺|混亂|無策|封擊)(?:、(威壓|麻痺|混亂|無策|封擊))?(?:狀態)?(?:[^。]{0,6}?持續(\d)回合)?/);
   if(cm){const dd=x.slice(cm.index,cm.index+cm[0].length+30).match(/持續(\d)回合/);
@@ -457,6 +461,15 @@ export function battle(A,B,R=Math.random){
     if(g.gc.反復!==undefined)g.lj=(g.lj||0)+.5+2.5*g.gc.反復;   // 反復（升梯子二枚胴具足專屬，真田昌幸）：攻心 0.5~3%
     if(g.gc.鐵壁!==undefined)AD(g,'統率',g.b.統率*(1+5*g.gc.鐵壁)/100,'鐵壁（裝備）');   // 鐵壁（大釘後立兜專屬）：統率 +1~6%
   }
+  // 武門棟梁（足利義輝）：戰鬥開始時徵收敵方大將的武器，副將各自 15% 機率 → 扣掉該武器的屬性、全程加成與特技（slg/equipment.js gearBonus().wpn）
+  T.forEach((t,ti)=>{const own=t.gens.find(m=>m.tc.bumon);if(!own)return;const e=T[1-ti];
+    e.gens.forEach((d,j)=>{const w=d.gear?.wpn;if(!w||!(j===0||R()*100<own.tc.bumon))return;const W='武器被徵收（武門棟梁）';
+      for(const k in w.st)AD(d,k,-w.st[k],W);if(e.arm==='騎')for(const k in w.cav)AD(d,k,-w.cav[k],W);
+      for(const x of w.tm){const q=d.tm.findIndex(y=>y.why==='裝備'&&y.k===x.k&&y.v===x.v);if(q>=0)d.tm.splice(q,1)}
+      d.gc={...d.gc};for(const k in w.gc)delete d.gc[k];d.wpnLost=1;d.led.push({k:'武器',v:0,why:W})})});
+  // 劍豪將軍（足利義輝）：前 5 回合自身兵刃傷害 +5%；帶大典太光世／數珠丸恆次／三日月宗近／童子切安綱／鬼丸國綱其一（且沒被徵收）+7%
+  {const KEN=new Set(['大典太光世','數珠丸恒次','數珠丸恆次','三日月宗近','童子切安綱','鬼丸國綱']);
+    for(const t of T)for(const g of t.gens)if(g.tc.kengoSh){const sw=!g.wpnLost&&(g.gear?.wpn?.names||[]).some(n=>KEN.has(n));g.tm.push({k:'dmgBlade',v:sw?7:5,until:5,why:'特性【劍豪將軍】'})}}
   // 時勢武英（PK3 功鎮四國，2026-12-19 Joe 截圖）：g.ss＝所選強化名稱。複製原武將（紅度照原卡、兵學 5 點），加特異強化 1 個＋一般強化 2 個
   for(const t of T)for(const g of t.gens)if(g.ss?.length){const has=x=>g.ss.includes(x),inn=g.skills[0],W='時勢武英';
     if(has('勤學·武勇'))AD(g,'武勇',10,W+'【勤學·武勇】');if(has('勤學·統率'))AD(g,'統率',10,W+'【勤學·統率】');
@@ -630,6 +643,7 @@ export function battle(A,B,R=Math.random){
     usami:({g,o})=>{g.tm.push({k:'rateAct',v:o.v,until:99,src:g})},
     matsu:({t,g,o})=>{t.gens[0].tm.push({k:'rateActNI',v:o.v,until:99,src:g})},
     baba:({g,o})=>{g.baba={p:o.p,rate:o.rate}},
+    kubo:({e,g})=>{for(const d of e.gens)d.kenA=(d.kenA||0)+3;g.kubo={n:0,done:0}},   // 公方之太刀：敵軍全體各 3 層劍壓
     atkS:({g})=>{g.atkS=1},   // 野之虎：普通攻擊變為謀略傷害
     nanyo:({t,e,g,o})=>{const v=Math.max(o.v/2,o.v*(1+(g.b.智略-202.7)/251.3));for(const m of[...t.gens,...e.gens])m.tm.push({k:'weakBlade',v,until:3,src:g})},   // 受智略影響：2026-12-07 戰報實測 智略 237.8→34.19%、285.86→39.93%（兩點線性，滿級 30% 約在智略 203；另一位玩家智略 288.82 → 45.11%，可能另受紅度／等級影響，見 audit/newgen-reports-20261207.md）   // 南予智將：前 3 回合敵我全體兵刃傷害降低
     mouri:({e,g,o})=>{ixs(g).set=R()<o.pAll?aliveIdx(e):pickN(aliveIdx(e),2,R)},
@@ -660,6 +674,7 @@ export function battle(A,B,R=Math.random){
   const stUp=(m,k,v,n)=>{m.b[k]+=v;m.sb.push({k,v,until:round+n-1})};
   // 2026-12-09 盤點：自動解析漏掉的戰法附加效果（說明文字照抄在註解；沒寫幅度的照「受屬性影響」慣例 qsf）
   const CASTX={
+    天下靜謐:({t,tg,sk})=>{const hs=tg.filter(x=>x.side===t.side&&x.heal!=null);if(!hs.length)return;const lo=hs.reduce((a,x)=>t.gens[x.i].troops<t.gens[a.i].troops?x:a,hs[0]),v=hiAt(sk,8,16);timed(t.gens[lo.i],'taken',v,1);tg.push({side:t.side,i:lo.i,status:`受到傷害 −${v}%（1 回合）`})},   // 足利義輝傳授：治療 2 人後，兩人中兵力較低者減傷 1 回合（受統率影響，取顯示值）
     回天轉運:({t,tg})=>{const h=tg.find(x=>x.side===t.side&&x.heal!=null);const j=h?h.i:lowest(t);if(j!=null){const ks=purgeN(t,j,2);if(ks.length)tg.push({side:t.side,i:j,status:'淨化 '+ks.join('、')})}},   // 損失兵力最多的我軍單體淨化 2 個減益
     一力當先:({t,i,g,tg,sk})=>{timed(g,'dmgAtk',hiAt(sk,25,50),2);g.rwp=1;g.rwd=hiAt(sk,35,70)/100;g.rwu=round+1;tg.push({side:t.side,i,status:`普攻傷害 +${Math.round(hiAt(sk,25,50))}%、亂舞`})},
     相模之獅:({t,ti,i,g,e,tg,sk,o})=>{for(const j of pickN(aliveIdx(t),2+Math.floor(R()*2),R)){const m=t.gens[j];
@@ -876,6 +891,15 @@ export function battle(A,B,R=Math.random){
   // 靈藥（防具）：施加的休養、回生治療 30~50% 機率提高 5~20%，每場 1~2 次
   const reiyaku=g=>{const p=GP(g,'靈藥',5,20);if(p==null||(g.bs.reiyaku||0)>=(g.gc.靈藥>.5?2:1)||R()>=.3+.2*g.gc.靈藥)return 1;g.bs.reiyaku=(g.bs.reiyaku||0)+1;return 1+p/100};
   const healAmt=(g,rate,sk='智略',fix)=>K.dmgModel==='sz'?rate*((sk==='none'?0:K.healStat*(fix?fix.st:g.b[sk]))+tabAt(K.hTab,K.hSlope,fix?fix.T:g.troops)):Math.sqrt(g.troops)*K.healBase*rate*(1+(g.b[sk]-80)/220);   // fix：休養型（開戰時固定的兵力／屬性）   // sk：治療受哪個屬性影響（預設智略；說明寫「受武勇／統率影響」的傳進來）
+  // 公方之太刀（足利義輝）：帶劍壓的敵將普攻時判定。回傳 true＝這次普攻被阻止
+  function kuboAtk(t,ti,i,e){const g=t.gens[i];
+    for(let mi=0;mi<e.gens.length;mi++){const m=e.gens[mi];if(m.troops<=0||!m.kubo)continue;const sk=m.skills.find(x=>x.fx?.open?.t==='kubo');if(!sk)continue;const o=sk.fx.open;
+      if(R()>=o.p)return false;g.kenA--;const tg=[];const h=hit(e,1-ti,mi,t,i,o.dmg,'兵刃','指揮');if(h)tg.push(h);
+      const blk=g.troops>0&&R()<o.blk;if(blk)tg.push({side:t.side,i,status:'劍壓：阻止普通攻擊'});
+      if(g.kenA<=0){m.kubo.n++;m.tm.push({k:'dmgAtk',v:o.atk,until:99,src:m});tg.push({side:e.side,i:mi,status:`普攻傷害 +${Math.round(o.atk*m.kubo.n)}%`});
+        if(sk.bossOn&&!m.kubo.done&&t.gens.every(x=>!(x.kenA>0))){m.kubo.done=1;for(const x of t.gens){timed(x,'weakBlade',o.boss,2);timed(x,'weakStrat',o.boss,2)}tg.push({side:t.side,i,status:`大將技：敵軍全體造成傷害 −${Math.round(o.boss)}%（2 回合）`})}}   // 「所有劍壓均消耗完」：陣亡武將身上剩的劍壓不算
+      ev({type:'skill',side:e.side,i:mi,skill:sk.name,kind:sk.kind,tg});return blk&&g.troops>0}
+    return false}
   function healTo(t,j,g,rate,sk,fix){
     const m=t.gens[j];if(!m||m.troops<=0||m.noHeal>=round)return null;   // 禁療（五龍城忠弓）
     let raw=healAmt(g,rate,sk,fix)*(1+M(g,'heal')/100)*(1+M(m,'healIn')/100);if(m.ekS?.o.n==='肥後之虎'&&R()*100<M(m,'crit'))raw*=K.crit+(M(m,'critDmg')+M(m,'critD'))/100;   // 肥後之虎（英傑主義）：受治療時以會心率機率、照會心傷害倍率提高
@@ -943,9 +967,9 @@ export function battle(A,B,R=Math.random){
     }
     if(pickD===true){}
     else if(sk.heal&&sk.healN){const k=sk.healN[0]+Math.floor(R()*(sk.healN[1]-sk.healN[0]+1));
-      for(const j of aliveIdx(t).sort((a,b)=>t.gens[a].troops/t.gens[a].max-t.gens[b].troops/t.gens[b].max).slice(0,k)){const h=healTo(t,j,g,sk.heal,sk.healNoStat?'none':undefined);if(h){tg.push(h);if(g.q==='救援心得'&&j===lowest(t))timed(t.gens[j],'guard',6,1)}}}
+      for(const j of aliveIdx(t).sort((a,b)=>t.gens[a].troops/t.gens[a].max-t.gens[b].troops/t.gens[b].max).slice(0,k)){const h=healTo(t,j,g,sk.heal,sk.healNoStat?'none':sk.healStat);if(h){tg.push(h);if(g.q==='救援心得'&&j===lowest(t))timed(t.gens[j],'guard',6,1)}}}
     else if(sk.heal&&!(sk.healIfLowest&&lowest(t)!==i)){
-      const j=sk.healSelf?i:lowest(t),h=healTo(t,j,g,sk.heal+(sk.name==='疾風迅雷'&&sk===g.skills[0]?(GP(g,'電閃',5,25)||0)/100*.5:0),sk.healNoStat?'none':undefined);   // 電閃（雷切，立花誾千代）：疾風迅雷治療率 +5~25%（目標已麻痺才治療，約一半）
+      const j=sk.healSelf?i:lowest(t),h=healTo(t,j,g,sk.heal+(sk.name==='疾風迅雷'&&sk===g.skills[0]?(GP(g,'電閃',5,25)||0)/100*.5:0),sk.healNoStat?'none':sk.healStat);   // 電閃（雷切，立花誾千代）：疾風迅雷治療率 +5~25%（目標已麻痺才治療，約一半）
       if(h){tg.push(h);if(!sk.healSelf&&g.q==='救援心得')timed(t.gens[j],'guard',6,1)}
     }
     {const fh=CASTX[sk.name];if(fh)fh({t,ti,i,g,e,tg,sk,o,pre})}   // 戰法的附加效果（2026-12-09 盤點補上）
@@ -1432,6 +1456,7 @@ export function battle(A,B,R=Math.random){
       let tmpA=null;{const c=g.ix?.c||0,extra=(kn&&c>0?c*kn.v+(c>=12?kn.full:0):0)+(mae?(g.skills.find(s=>s.fx?.open?.t==='maeda').fx.open.enh||50):0);if(extra&&swings>0){tmpA={k:'dmgAtk',v:extra,until:99};g.tm.push(tmpA)}}
       for(let sw=0;sw<swings;sw++){
         const al=aliveIdx(e);if(!al.length)break;
+        if(g.kenA>0&&kuboAtk(t,ti,i,e))continue;   // 公方之太刀：劍壓阻止這次普通攻擊
         const tn=g.tn&&g.tn.until>=round&&e.gens[g.tn.to]?.troops>0?g.tn.to:-1;   // 挑釁：強迫對挑釁者普通攻擊
         const wt=al.map(x=>(e.gens[x].tc.tw||1)*(round<=3&&e.gens[x].q==='先陣誘敵'?QW:1)),wsum=wt.reduce((a,b)=>a+b,0);let wr=R()*wsum,wj=al[al.length-1];for(let q=0;q<al.length;q++){wr-=wt[q];if(wr<=0){wj=al[q];break}}   // 剛猛／隱忍：被普攻機率
         if(fx.混亂&&tn<0){const fr=aliveIdx(t).filter(x=>x!==i);const k=Math.floor(R()*(al.length+fr.length));
@@ -1607,7 +1632,8 @@ const TC={威勢II:{wei:2.8},威勢III:{wei:3.5},奮戰II:{fen:2.5},奮戰III:{f
   玄謀:{genbou:1},傾奇者:{kabuki:12},先驅:{senku:1},義將:{gisho:.5},威迫II:{tw:1.3},連歌百韻:{renga:1},謀神:{moushin:1},公家嗜好:{kuge:1},懸待表裡:{kentai:1},
   淑德:{shukutoku:1},短刀之契:{tanto:1},上下一心:{},求道:{},老狐狸:{},老獪:{},   // 義將「不易受到混亂影響」假設 50% 抵抗；威迫II 被選中權重假設 1.3；後四個在下面全隊／勢力判定處理
   守財術:{stAdd:{武勇:16}},築城名手:{stAdd:{統率:24}},   // 設施全滿：銀錢產量取上限 16；天守假設 10 級 ×2.4
-  土佐基石:{tosa:1},親民鑑月集:{stAdd:{智略:16}},   // 新賽季預告；親民鑑月集照守財術取上限（兵糧產量全滿）
+  土佐基石:{tosa:1},武門棟梁:{bumon:15},劍豪將軍:{kengoSh:1},   // 足利義輝（2026-12-25）：徵收武器副將 15%（受武勇影響，取顯示值）；前 5 回合兵刃傷害 +5%（帶五把名刀之一 +7%）
+ 親民鑑月集:{stAdd:{智略:16}},   // 新賽季預告；親民鑑月集照守財術取上限（兵糧產量全滿）
   甲斐之虎:{},祿壽應穩:{}};   // 行軍／士氣，不影響戰鬥
 export const NONBATTLE_TRAITS=['甲斐之虎','祿壽應穩'];
 export function traitBattle(D,names,red=5){
