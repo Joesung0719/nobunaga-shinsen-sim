@@ -337,12 +337,13 @@ const INNFIX={
 };
 const PFIX=new Set(['新生','天下御免','三階菅笠','如水','疾風迅雷','肥前之熊','破竹之勢','比翼連理','月華鶴影','天神山殘照','鈴鳴','一念亂志','智者樂水','堅忍不拔','七十二欺計','一領具足']);
 const SKALIAS={孫注一擲:'孤注一擲'};   // 舊存檔的錯名（PR #159 誤植，Joe 2026-12-19 更正）
+const CDTXT=/該(?:戰法|效果)發動後(?:會)?(?:進入1回合冷卻|將冷卻一回合)/;
 export function parseSkill(name,D,lv=null){
   curLv=lv;
   if(SKALIAS[name])return parseSkill(SKALIAS[name],D,lv);
   const base=name.endsWith('•拓')&&!D.skillText?.[name]?.own?name.slice(0,-2):name;   // 時勢武英的「•拓」戰法：Lv10 數值與原版相同，引擎沿用原版
   if(base!==name){const sk=parseSkill(base,D,lv);return{...sk,name,baseName:base}}
-  try{const sk=parseSkill0(name,D);sk.lv=lv??DEFAULT_SKILL_LV;if(INNFIX[name]){INNFIX[name](sk);if(PFIX.has(name))delete sk.partial}const c=K.skCal[name];if(c&&sk.dmg){sk.dmg*=c;sk.cal=c;if(sk.sealDmg)sk.sealDmg*=c}return sk}finally{curLv=null}
+  try{const sk=parseSkill0(name,D);sk.lv=lv??DEFAULT_SKILL_LV;if(INNFIX[name]){INNFIX[name](sk);if(PFIX.has(name))delete sk.partial}if(sk.kind==='主動'&&CDTXT.test(D.skillText?.[name]?.text||''))sk.cd=1;const c=K.skCal[name];if(c&&sk.dmg){sk.dmg*=c;sk.cal=c;if(sk.sealDmg)sk.sealDmg*=c}return sk}finally{curLv=null}
 }
 function parseSkill0(name,D){
   const t=D.skillText?.[name],kind=t?.kind||D.kind?.[name]||(t?'?':'主動'),g=t?.g||D.skills?.[name]||'B';
@@ -974,9 +975,9 @@ export function battle(A,B,R=Math.random){
     }
     {const fh=CASTX[sk.name];if(fh)fh({t,ti,i,g,e,tg,sk,o,pre})}   // 戰法的附加效果（2026-12-09 盤點補上）
     if(preSt.length)tg.push(...preSt);   // 信義貫徹的離反狀態排在傷害之後顯示（tg 前段只放傷害，持續傷害等選目標要用）
-    const c=sk.fx?.cast;
+    const c=sk.fx?.cast,cd=sk.cd||c?.cd;
+    if(cd){(g.cdm||(g.cdm={}))[sk.name]=round+cd;if(sk===g.skills[0]&&EKO.length)ekF('cd',{a:g})}   // 發動後冷卻 cd 回合（sk.cd 由戰法說明「發動後進入1回合冷卻」讀出，不用逐一登記）
     if(c){
-      if(c.cd)(g.cdm||(g.cdm={}))[sk.name]=round+c.cd;if(c.cd&&sk===g.skills[0]&&EKO.length)ekF('cd',{a:g});   // 發動後冷卻 c.cd 回合
       if(c.t==='tmself'){for(const x of c.list)timed(g,x.k,x.v,x.dur);tg.push({side:t.side,i,status:c.list.map(x=>(LBL[x.k]||x.k)+' '+Math.round(x.v)+'%').join('、')})}
       else if(c.t==='noconf'){const j=pickN(aliveIdx(t),1,R)[0];if(j!=null){t.gens[j].noConf=round+c.dur-1;tg.push({side:t.side,i:j,status:'免疫混亂'})}}
       else if(c.t==='dong'){const j=pickN(aliveIdx(t),1,R)[0];if(j!=null){t.gens[j].dong=round+c.dur-1;tg.push({side:t.side,i:j,status:'洞察'})}}
