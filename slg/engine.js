@@ -330,6 +330,7 @@ const INNFIX={
   三階菅笠:s=>{},                                                       // 「累計受到 20% 傷害」已在戰鬥流程實作（只是讓全庫檢查不再標成部分模擬）
   武士之鑑:s=>{s.arm='騎'},                                             // 適用兵種只有騎兵
   野之虎:s=>{s.fx={open:{t:'atkS'}};s.rushN=true},                     // 普攻變謀略傷害；突擊打敵軍群體 2 人（隨機 2 人，不一定含普攻目標：2026-12-07 戰報實測）
+  一觸即發:s=>{s.fx={rush:{t:'break',v:hi(70,140),dur:1}}},                // 普攻後目標統率 -140、無策，1 回合（2027-01-02 補統率）
   當機立斷:s=>{s.fx={rush:{t:'tanki'}}},                                // 先解除目標 2 個增益再打；50% 對重新選的敵軍單體再執行 1 次
   雨夜手拍子:s=>{s.fx={cast:{t:'amayo',v:hi(17.5,35),cd:1}}},           // 自身非自帶主動傷害 +35% 持續 2 回合；發動後冷卻 1 回合
   能鷹隱爪:s=>{delete s.dmg;delete s.heal;s.fx={rush:{t:'nouka',dmg:hi(71,142)/100,heal:hi(65,130)/100}}},   // 隨機 2-4 次，每次 50% 謀略傷害／50% 治療我軍單體（兩者機率各半，Joe 2026-11-25 確認）
@@ -733,6 +734,7 @@ export function battle(A,B,R=Math.random){
     反擊:({t,i,g,tg,sk})=>{g.ctr={a:hiAt(sk,30,60)/100,until:round,n:-1,name:sk.name};tg.push({side:t.side,i,status:'反擊'})},
     妖怪退治:({e,tg})=>{const h=tg.find(h=>h.side===e.side);if(h){const x=strip(e,h.i,1);tg.push(...x)}},
     疾風怒濤:({t,i,g,tg,sk})=>{const v=hiAt(sk,22.5,45);timed(g,'crit',v,2);const j=pickN(aliveIdx(t).filter(x=>x!==i),1,R)[0];if(j!=null)timed(t.gens[j],'crit',v,2)},
+    陣型崩毀:({e,tg,sk})=>{const v=hiAt(sk,24,48);for(const h of tg)if(h.side===e.side&&h.v!=null){const d=e.gens[h.i];if(d.troops<=0)continue;for(const k of['統率','智略']){d.b[k]-=v;d.sb.push({k,v:-v,until:round+1})}h.status=`統率、智略 -${Math.round(v)}`}},   // 群體減統率智略 2 回合
     三樂犬:({t,ti,e,tg,sk})=>{const ids=pickN(aliveIdx(t),2+Math.floor(R()*2),R);for(const j of ids){const m=t.gens[j];m.first=round+1;m.sure={until:round+1,p:100}}const f=aliveIdx(e).sort((a,b)=>e.gens[b].b.速度-e.gens[a].b.速度)[0];if(f!=null){e.gens[f].mark={ti,ids,a:1.46,until:round+1,name:sk.name};tg.push({side:e.side,i:f,status:'標記'})}},
     密報通曉:({t,ti,i,e,tg,sk})=>{const j=pickN(aliveIdx(t).filter(x=>x!==i),1,R)[0];if(j!=null)t.gens[j].dong=round+1;const k=pickN(aliveIdx(e),1,R)[0];if(k!=null){e.gens[k].jam={ti,i,a:1.52*ekMul(t.gens[i],'消耗・干擾'),until:round+1,name:sk.name};tg.push({side:e.side,i:k,status:'干擾'})}},
     掩護射擊:({t,i,g,tg,sk})=>{const j=pickN(aliveIdx(t).filter(x=>x!==i),1,R)[0];if(j!=null){const m=t.gens[j];timed(m,'evade',hiAt(sk,15,30),1);m.cover={by:i,a:hiAt(sk,81,162)/100*qsf((g.b.武勇+g.b.統率)/2),until:round,name:sk.name};tg.push({side:t.side,i:j,status:'規避、掩護'})}},
@@ -1535,7 +1537,7 @@ export function battle(A,B,R=Math.random){
           else if(rx?.t==='joukyo'){const d=e.gens[j];for(const k of['武勇','智略']){d.b[k]-=rx.v;d.sb.push({k,v:-rx.v,until:round+1})}
             if(d.tn&&d.tn.until>=round){timed(g,'evade',rx.ev,1);xt.push({side:t.side,i,status:`規避 ${Math.round(rx.ev*10)/10}%`})}
             else if(d.troops>0){d.tn={until:round+1,to:i};xt.push({side:e.side,i:j,status:'挑釁、牽制'})}}   // 乘虛而入
-          else if(rx?.t==='break'){const d=e.gens[j];d.b.統率-=rx.v;d.sb.push({k:'統率',v:-rx.v,until:round+1})}   // 破甲
+          else if(rx?.t==='break'){const d=e.gens[j];d.b.統率-=rx.v;d.sb.push({k:'統率',v:-rx.v,until:round+(rx.dur||2)-1});xt.push({side:e.side,i:j,status:`統率 -${Math.round(rx.v)}`})}   // 破甲、一觸即發
           else if(rx?.t==='crit')g.tm.push({k:'crit',v:rx.v,until:round+1})   // 猛擊
           else if(rx?.t==='combo')g.cb=round+1   // 荒切
           let stx=null;if(sk.status&&k2&&R()<sk.status.p){const ap=sk.status.k.filter(k=>!resist(e,j,k));for(const k of ap)setFx(e,j,k,sk.status.dur,[ti,i]);stx={side:e.side,i:j,status:ap.length?ap.join('、'):'抵抗了「'+sk.status.k.join('、')+'」'}}

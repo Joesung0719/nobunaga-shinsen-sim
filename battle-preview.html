@@ -303,13 +303,13 @@ table.mini th,table.mini td{border-bottom:1px solid #dde4ec;padding:5px 6px;text
 </dialog>
 
 <script type="module">
-import {battle,fullRedStats,bestArm,traitBattle,statsAt,traitsAtRed,COUNTER} from './slg/engine.js?v=80';
-import {makeKit} from './slg/teamlib.js?v=19';
+import {battle,fullRedStats,bestArm,traitBattle,statsAt,traitsAtRed,COUNTER} from './slg/engine.js?v=81';
+import {makeKit} from './slg/teamlib.js?v=20';
 import {traitFx as traitFxR,armLevel as armLevelR,facsOf as facsOfR,coopPct} from './slg/rules.js?v=2';
 import {DIRS,capOf,dirOf,hasTree,cleanSel,pointsUsed as bgPointsUsed,summary as bgSummary,compile as bgCompile,BASE_TEXT,RULE as BG_RULE} from './slg/bingaku.js?v=12';
 import {EK,RULE as EK_RULE,GRADE_COL,ptsOf as ekPts,nodesOf as ekNodes,compile as ekCompile,has as ekHas} from './slg/eiketsu.js?v=3';
 import {rollGear,gearBonus,GEAR_OPTIONS,traitStatus} from './slg/equipment.js?v=5';
-import {adviseBingaku,advisePoints} from './slg/advisor.js?v=9';
+import {adviseBingaku,advisePoints} from './slg/advisor.js?v=10';
 
 const $=id=>document.getElementById(id);
 const el=(t,a={},...kids)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k==='class')e.className=v;else if(k==='html')e.innerHTML=v;else e.setAttribute(k,v)}for(const c of kids)if(c!=null)e.append(c);return e};
